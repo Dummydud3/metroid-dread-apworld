@@ -14,19 +14,19 @@ if TYPE_CHECKING:
     from BaseClasses import CollectionState
     from worlds.metroid_bread import MetroidBreadWorld
 
-NodeId = Tuple[str, str, str]  # Node fields: region, area, and node.
+NodeId = Tuple[str, str, str]
 
-# RDV resources enabled by default in Dread.
+
 MISC_ALWAYS_ON: FrozenSet[str] = frozenset({"SeparateBeams", "SeparateMissiles"})
 
-# Map RDV resource names to options that enable them.
+
 MISC_TO_OPTION: Dict[str, str] = {
     "NerfPowerBombs": "nerf_power_bombs",
     "DoorLocks": "door_lock_rando",
     "Teleporters": "transport_rando",
 }
 
-# Map RDV trick names to world options.
+
 TRICK_TO_OPTION: Dict[str, str] = {
     "Knowledge": "knowledge_tricks",
     "Movement": "movement_tricks",
@@ -93,21 +93,15 @@ TRICK_LEVEL_LABELS: Dict[int, str] = {
     5: "Ludicrous",
 }
 
-# Suit damage multipliers from RDV's header.json.
-# Use the lowest owned multiplier; zero means no damage.
-# Use the database's heat, cold, and lava energy costs without scaling.
-# RDV's separate damage setting is not exposed here.
-# Boss requirements use the raw database values.
-# Environmental requirements use those raw values too.
-# The constant damage options change the patch's damage per second only.
-# They do not change RDV's energy requirements.
-ENV_DAMAGE_REDUCTIONS: Dict[str, Tuple[Tuple[str, float], ...]] = {
-    "Heat": (("Varia Suit", 0.0), ("Gravity Suit", 0.0)),
-    "Cold": (("Varia Suit", 0.75), ("Gravity Suit", 0.0)),
-    "Lava": (("Varia Suit", 0.75), ("Gravity Suit", 0.0)),
-}
 
-# Expand progressive counts into individual AP items.
+
+
+
+
+
+
+
+
 PROGRESSIVE_EXPAND: Dict[str, Tuple[str, ...]] = {
     "Progressive Beam": ("Wide Beam", "Plasma Beam", "Wave Beam"),
     "Progressive Charge Beam": ("Charge Beam", "Diffusion Beam"),
@@ -117,7 +111,7 @@ PROGRESSIVE_EXPAND: Dict[str, Tuple[str, ...]] = {
     "Progressive Spin": ("Spin Boost", "Space Jump"),
 }
 
-# Map RDV item names to AP items; None means always available.
+
 ITEM_SHORT_TO_AP: Dict[str, Optional[str]] = {
     "Nothing": None,
     "Power": None,
@@ -128,7 +122,7 @@ ITEM_SHORT_TO_AP: Dict[str, Optional[str]] = {
     "Charge": "Charge Beam",
     "Diffusion": "Diffusion Beam",
     "Grapple": "Grapple Beam",
-    "MissileLauncher": None,  # Always available; ammo requirements still apply.
+    "MissileLauncher": None,
     "Supers": "Super Missile",
     "Ice": "Ice Missile",
     "Storm": "Storm Missile",
@@ -150,13 +144,13 @@ ITEM_SHORT_TO_AP: Dict[str, Optional[str]] = {
     "Screw": "Screw Attack",
     "ETank": "Energy Tank",
     "EFragment": "Energy Part",
-    "MissileAmmo": "__missile_ammo__",  # Add starting missiles and tank capacity.
+    "MissileAmmo": "__missile_ammo__",
     "PBAmmo": "__pb_ammo__",
-    "Slide": None,  # Available by default.
+    "Slide": None,
     "Metroidnization": None,
     "FlashUpgrade": "Flash Shift Upgrade",
     "SpeedBoostUpgrade": "Speed Booster Upgrade",
-    # DNA artifact items.
+
     "Artifact1": "Metroid DNA",
     "Artifact2": "Metroid DNA",
     "Artifact3": "Metroid DNA",
@@ -169,7 +163,7 @@ ITEM_SHORT_TO_AP: Dict[str, Optional[str]] = {
     "Artifact10": "Metroid DNA",
     "Artifact11": "Metroid DNA",
     "Artifact12": "Metroid DNA",
-    # Support names used by older mappings and docs.
+
     "Radar": "Pulse Radar",
     "VariaSuit": "Varia Suit",
     "GravitySuit": "Gravity Suit",
@@ -202,90 +196,52 @@ class DreadLogic:
         self.parser = RandovaniaLogicParser(str(logic_path))
         self.parser.load_database()
 
-        starts = self.parser.get_starting_nodes()
-        # Try Artaria intro starts first when available.
-        artaria_starts = [s for s in starts if s[0] == "Artaria"]
-        self.starting_node: NodeId = (
-            artaria_starts[0] if artaria_starts else (starts[0] if starts else ("Artaria", "Intro Room", "Start Point"))
-        )
+        start = self.parser.header["starting_location"]
+        self.starting_node = (start["region"], start["area"], start["node"])
 
-        # Save reachable nodes for each inventory.
-        # The bool is the pause-map catalog search, which skips the escape check.
+
+
         self._reachable_cache: Dict[Tuple[FrozenSet[str], bool], Set[NodeId]] = {}
-        # Build requirement checks once instead of repeatedly reading their dictionaries.
+
         self._compiled: Dict[int, Any] = {}
         self._trick_levels: Dict[str, int] = {}
         self._panel_inv_cache: Dict[FrozenSet[str], FrozenSet[str]] = {}
         self._link_cache: Dict[Tuple[FrozenSet[str], bool], Tuple[Dict[NodeId, list], Dict[NodeId, list]]] = {}
-        # Store each node's targets and requirements.
+
         self._adj: Dict[NodeId, list] = {}
         self._rev_adj: Optional[Dict[NodeId, list]] = None
-        # These events appear in negative requirements and can close a path.
-        self._negated_event_items: FrozenSet[str] = frozenset()
+
         self._build_adjacency()
 
-        # Collect event items while finding reachable nodes, like RDV.
-        from worlds.metroid_bread.Events import event_locations
-        self._event_items: Dict[NodeId, str] = {
-            (ev.game_region, ev.area, ev.node): ev.event_item
-            for ev in event_locations
-        }
+        from .native_graph import event_nodes
+        self._event_items = {node: EVENT_RESOURCE_TO_ITEM.get(event, "Event resource:" + event)
+                             for event, nodes in event_nodes(self.parser).items() for node in nodes}
 
         self.pickup_nodes: Dict[str, NodeId] = {}
         for region, area, node, _idx in self.parser.get_pickup_locations():
             name = f"{region} - {area} - {node}"
             self.pickup_nodes[name] = (region, area, node)
 
-    def _build_adjacency(self) -> None:
-        for region_name, region_data in self.parser.regions.items():
-            for area_name, area_data in region_data.get("areas", {}).items():
-                for node_name in area_data.get("nodes", {}):
-                    src: NodeId = (region_name, area_name, node_name)
-                    self._adj[src] = []
-                    for t_region, t_area, t_node, req in self.parser.get_node_connections(
-                        region_name, area_name, node_name
-                    ):
-                        self._adj[src].append(((t_region, t_area, t_node), req))
+    def _build_adjacency(self):
+        from .native_graph import normalize_requirement, node_dependencies
+        self.temporal_events = set()
+        for region, data in self.parser.regions.items():
+            for area, area_data in data["areas"].items():
+                for name in area_data["nodes"]:
+                    source = (region, area, name)
+                    self._adj[source] = [((r, a, n), normalize_requirement(
+                        self.parser, req, temporal=self.temporal_events))
+                        for r, a, n, req in self.parser.get_node_connections(*source)]
+        for source, edges in self._adj.items():
+            for target, req in edges:
+                if target not in self._adj:
+                    raise ValueError(f"Broken database connection: {source} -> {target}")
         self._compile_requirements()
+        self._visit_dependencies = set().union(*(node_dependencies(req)
+            for edges in self._adj.values() for _, req in edges))
         self._rev_adj = None
-        self._negated_event_items = self._scan_negated_event_items()
+        self.clear_cache()
 
-    def _scan_negated_event_items(self) -> FrozenSet[str]:
-        """Event items used as ``negate`` requirements (a collect can close a path)."""
-        found: Set[str] = set()
-        seen_templates: Set[str] = set()
-
-        def walk(req) -> None:
-            if not isinstance(req, dict):
-                return
-            req_type = req.get("type")
-            if req_type == "resource":
-                data = req.get("data") or {}
-                if data.get("type") == "events" and data.get("negate") and data.get("name"):
-                    item = EVENT_RESOURCE_TO_ITEM.get(data.get("name"))
-                    if item:
-                        found.add(item)
-                return
-            if req_type == "template":
-                tname = req.get("data")
-                if not isinstance(tname, str) or tname in seen_templates:
-                    return
-                seen_templates.add(tname)
-                tmpl = self.parser.templates.get(tname)
-                if isinstance(tmpl, dict):
-                    walk(tmpl.get("requirement") if "requirement" in tmpl else tmpl)
-                return
-            data = req.get("data")
-            if isinstance(data, dict):
-                items = data.get("items")
-                if isinstance(items, list):
-                    for item in items:
-                        walk(item)
-
-        for edges in self._adj.values():
-            for _target, req in edges:
-                walk(req)
-        return frozenset(found)
 
     def _ensure_reverse(self) -> Dict[NodeId, list]:
         if self._rev_adj is not None:
@@ -301,20 +257,19 @@ class DreadLogic:
         self.starting_node = node
         self._reachable_cache.clear()
 
-    def rebuild_graph(self) -> None:
-        """Call after DoorRando / TransportRando mutate the parser graph."""
+    def rebuild_graph(self):
+        if getattr(self, "_generation_frozen", False):
+            raise RuntimeError("Cannot change a seed graph after creating AP regions")
         self._adj.clear()
-        self._rev_adj = None
         self._build_adjacency()
-        self._reachable_cache.clear()
 
-    # Build inventory.
+
 
     def inventory_from_counts(self, counts: Dict[str, int]) -> FrozenSet[str]:
-        """Build BFS inventory from item-name → count (tracker / client use)."""
+        """Build BFS inventory from item-name â†’ count (tracker / client use)."""
         owned: Set[str] = set()
 
-        # Expand progressive item counts into individual items.
+
         for prog, parts in PROGRESSIVE_EXPAND.items():
             count = int(counts.get(prog, 0) or 0)
             for i, part in enumerate(parts):
@@ -329,11 +284,12 @@ class DreadLogic:
                 continue
             if int(counts.get(name, 0) or 0) > 0:
                 owned.add(name)
+                owned.add(f"Count:{name}:{int(counts[name])}")
         for name in event_item_table:
             if int(counts.get(name, 0) or 0) > 0:
                 owned.add(name)
 
-        # Count Flash Shift abilities and chains using the selected mode.
+
         from worlds.metroid_bread.logic.flash_shift import logical_ability_and_chains, plan_from_options
 
         fs_plan = plan_from_options(self.world.options)
@@ -344,7 +300,7 @@ class DreadLogic:
             owned.add("Flash Shift Upgrade")
         owned.add(f"__flash_upgrade_{int(chains)}__")
 
-        # Build missile capacity from starting ammo and tanks.
+
         start_missiles = 15
         try:
             start_missiles = int(self.world.options.starting_missiles.value)
@@ -365,13 +321,13 @@ class DreadLogic:
             + int(counts.get("Missile Tank", 0) or 0) * mt_per
             + int(counts.get("Missile+ Tank", 0) or 0) * mp_per
         )
-        # The launcher also adds capacity when shuffled.
+
         if int(counts.get("Missile Launcher", 0) or 0) > 0:
             missiles += 15
         owned.add(f"__missile_ammo_{int(missiles)}__")
         if missiles > 0:
             owned.add("__missiles__")
-        # The main Power Bomb item includes starting ammo; tanks add more.
+
         start_pb = 0
         try:
             start_pb = int(self.world.options.starting_power_bombs.value)
@@ -385,6 +341,8 @@ class DreadLogic:
         pb = int(counts.get("Power Bomb Tank", 0) or 0) * pb_per + (
             start_pb + 2 if int(counts.get("Power Bomb", 0) or 0) > 0 else 0
         )
+        pb = pb if int(counts.get("Power Bomb", 0) or 0) > 0 else 0
+        owned.add(f"__pb_ammo_{pb}__")
         if pb > 0:
             owned.add("__pb_ammo__")
         ept = 100
@@ -392,10 +350,13 @@ class DreadLogic:
             ept = max(1, int(self.world.options.energy_per_tank.value))
         except Exception:
             ept = 100
+        parts = int(counts.get("Energy Part", 0) or 0)
+        if not self._option_enabled("immediate_energy_parts"):
+            parts = (parts // 4) * 4
         energy = (
             (ept - 1)
             + int(counts.get("Energy Tank", 0) or 0) * ept
-            + int(counts.get("Energy Part", 0) or 0) * (ept / 4)
+            + parts * (ept / 4)
         )
         owned.add(f"__energy_{int(energy)}__")
         owned.add("__energy__")
@@ -410,6 +371,13 @@ class DreadLogic:
     def inventory_from_state(self, state: CollectionState) -> FrozenSet[str]:
         """Normalized set of logical capability / event names for BFS caching."""
         player = self.player
+        signature = tuple(sorted(state.prog_items[player].items()))
+        cache = getattr(state, "_dread_inventories", None)
+        if cache is None:
+            cache = state._dread_inventories = {}
+        previous = cache.get(player)
+        if previous is not None and previous[0] == signature:
+            return previous[1]
         from worlds.metroid_bread.Items import item_table
         from worlds.metroid_bread.Events import event_item_table
 
@@ -424,7 +392,9 @@ class DreadLogic:
         for name in event_item_table:
             if state.has(name, player):
                 counts[name] = state.count(name, player)
-        return self.inventory_from_counts(counts)
+        result = self.inventory_from_counts(counts)
+        cache[player] = (signature, result)
+        return result
 
     def reachable_pickup_names(
         self,
@@ -454,7 +424,7 @@ class DreadLogic:
         return areas
 
     def trick_level(self, trick_short: str) -> int:
-        # Find paths to checks even when tricks are hidden in the tracker.
+
         if getattr(self, "_ignore_tricks", False):
             return 99
         cached = self._trick_levels.get(trick_short)
@@ -472,7 +442,7 @@ class DreadLogic:
         self._trick_levels[trick_short] = level
         return level
 
-    # Check requirements.
+
 
     def evaluate_requirement(self, req, inventory: FrozenSet[str]) -> bool:
         if not req or not isinstance(req, dict):
@@ -485,6 +455,7 @@ class DreadLogic:
     def _compile_requirements(self) -> None:
         """Turn each graph requirement into a direct inventory check."""
         self._compiled = {}
+        self._compiled_refs = {}
         for edges in self._adj.values():
             for _target, req in edges:
                 self._compile_req(req)
@@ -493,10 +464,11 @@ class DreadLogic:
         if not isinstance(req, dict):
             return lambda inv: True
         key = id(req)
+        self._compiled_refs[key] = req
         existing = self._compiled.get(key)
         if existing is not None:
             return existing
-        # Reserve a result before following templates to stop circular references.
+
         self._compiled[key] = lambda inv: True
         fn = self._compile_req_body(req)
         self._compiled[key] = fn
@@ -508,11 +480,15 @@ class DreadLogic:
             return lambda inv: True
         if req_type == "impossible":
             return lambda inv: False
+        if req_type == "node":
+            from .native_graph import visited_token, node_dependencies
+            token = visited_token(next(iter(node_dependencies(req))))
+            return lambda inv: token in inv
         if req_type == "resource":
             data = req.get("data") or {}
             rtype = data.get("type")
             rname = data.get("name")
-            amount = int(data.get("amount", 1) or 1)
+            amount = int(data.get("amount", 1))
             negate = bool(data.get("negate", False))
 
             def check(inv, rtype=rtype, rname=rname, amount=amount, negate=negate):
@@ -523,7 +499,7 @@ class DreadLogic:
         if req_type == "template":
             tmpl = self.parser.templates.get(req.get("data"))
             if not tmpl:
-                return lambda inv: True
+                raise ValueError(f"Unknown template: {req.get('data')}")
             inner = tmpl.get("requirement") if isinstance(tmpl, dict) else tmpl
             return self._compile_req(inner)
         if req_type == "and":
@@ -540,7 +516,7 @@ class DreadLogic:
             if not parts:
                 return lambda inv: False
             return lambda inv, parts=parts: any(part(inv) for part in parts)
-        return lambda inv: True
+        raise ValueError(f"Unsupported requirement: {req}")
 
     def _eval_requirement(self, req, inventory: FrozenSet[str]) -> bool:
         if not req:
@@ -553,12 +529,15 @@ class DreadLogic:
             return True
         if req_type == "impossible":
             return False
+        if req_type == "node":
+            from .native_graph import visited_token, node_dependencies
+            return visited_token(next(iter(node_dependencies(req)))) in inventory
 
         if req_type == "resource":
             data = req.get("data") or {}
             rtype = data.get("type")
             rname = data.get("name")
-            amount = int(data.get("amount", 1) or 1)
+            amount = int(data.get("amount", 1))
             negate = bool(data.get("negate", False))
             ok = self._resource_ok(rtype, rname, amount, inventory)
             return (not ok) if negate else ok
@@ -567,7 +546,7 @@ class DreadLogic:
             tname = req.get("data")
             tmpl = self.parser.templates.get(tname)
             if not tmpl:
-                return True
+                raise ValueError(f"Unknown template: {tname}")
             inner = tmpl.get("requirement") if isinstance(tmpl, dict) else tmpl
             return self.evaluate_requirement(inner, inventory)
 
@@ -581,7 +560,7 @@ class DreadLogic:
                 return False
             return any(self.evaluate_requirement(i, inventory) for i in items)
 
-        return True
+        raise ValueError(f"Unsupported requirement: {req}")
 
     def _resource_ok(self, rtype: str, rname: str, amount: int, inventory: FrozenSet[str]) -> bool:
         if rtype == "items":
@@ -597,7 +576,7 @@ class DreadLogic:
                     art_index = int(rname.replace("Artifact", ""))
                 except ValueError:
                     art_index = amount
-                # The patch gives artifacts beyond the required DNA count automatically.
+
                 if art_index > required:
                     return True
                 dna_count = 0
@@ -615,7 +594,8 @@ class DreadLogic:
             if ap is None:
                 return True
             if ap == "__pb_ammo__":
-                return "__pb_ammo__" in inventory or "Power Bomb" in inventory
+                return any(t != "__pb_ammo__" and t.startswith("__pb_ammo_") and t.endswith("__")
+                           and int(t[10:-2]) >= amount for t in inventory)
             if ap == "__missile_ammo__":
                 best = 0
                 for token in inventory:
@@ -624,7 +604,7 @@ class DreadLogic:
                             best = max(best, int(token[len("__missile_ammo_"):-2]))
                         except ValueError:
                             pass
-                # Accept the older presence item used by tests and manual inventories.
+
                 if best == 0 and "__missiles__" in inventory:
                     best = 1
                 return best >= amount
@@ -644,13 +624,15 @@ class DreadLogic:
                         except ValueError:
                             pass
                 return best >= amount
-            return ap in inventory
+            if amount <= 1:
+                return ap in inventory
+            prefix = f"Count:{ap}:"
+            return any(token.startswith(prefix) and int(token[len(prefix):]) >= amount for token in inventory)
 
         if rtype == "events":
-            item = EVENT_RESOURCE_TO_ITEM.get(rname)
-            if not item:
-                return False
-            return item in inventory
+            if rname == "ElunReleaseX" and self._option_enabled("x_starts_released"):
+                return True
+            return EVENT_RESOURCE_TO_ITEM.get(rname, "Event resource:" + rname) in inventory
 
         if rtype == "tricks":
             return self.trick_level(rname) >= amount
@@ -676,9 +658,9 @@ class DreadLogic:
         """RDV misc resources gate optional patches (e.g. NerfPowerBombs)."""
         if rname in MISC_ALWAYS_ON:
             return True
-        # Use DoorLocks to prevent bypassing normal door shields.
-        # Enable it for any randomized door layout, like RDV.
-        # Apply this to both door randomizers.
+
+
+
         if rname == "DoorLocks":
             return self._option_enabled("door_lock_rando") or self._option_enabled(
                 "randovania_door_rando"
@@ -706,23 +688,22 @@ class DreadLogic:
             best = value if best is None else max(best, value)
         return 99 if best is None else best
 
-    def _env_damage_taken(self, name: str, amount: int, inventory: FrozenSet[str]) -> Optional[float]:
-        """HP this Heat/Cold/Lava requirement costs after suit reduction.
-
-        None when ``name`` is not environmental damage. 0.0 means immune.
-        Same rule as RDV ``ResourceDatabase.get_damage_reduction``: the lowest
-        matching multiplier applies, then ``health > amount * multiplier``.
-        """
-        rows = ENV_DAMAGE_REDUCTIONS.get(name)
-        if rows is None:
+    def _env_damage_taken(self, name, amount, inventory):
+        if name not in ("Heat", "Cold", "Lava"):
             return None
-        mult = 1.0
-        for item_name, factor in rows:
-            if item_name in inventory and factor < mult:
-                mult = factor
-        if mult <= 0.0:
-            return 0.0
-        return float(amount) * mult
+        return self._database_damage_taken(name, amount, inventory)
+
+    def _database_damage_taken(self, name, amount, inventory):
+        if name not in self.parser.resources["damage"]:
+            raise ValueError(f"Unknown damage resource: {name}")
+        multiplier = 1.0
+        for row in self.parser.resources.get("damage_reductions", []):
+            if row["name"] != name:
+                continue
+            for reduction in row["reductions"]:
+                if self._resource_ok("items", reduction["name"], 1, inventory):
+                    multiplier = min(multiplier, float(reduction["multiplier"]))
+        return float(amount) * multiplier
 
     def _min_energy_to_survive(self, taken: float) -> int:
         """Smallest integer HP that stays strictly above ``taken`` (RDV ``health <= 0`` fails)."""
@@ -730,24 +711,10 @@ class DreadLogic:
             return 1
         return int(taken) + 1
 
-    def _damage_ok(self, name: str, amount: int, inventory: FrozenSet[str]) -> bool:
-        taken = self._env_damage_taken(name, amount, inventory)
-        if taken is not None:
-            # Suitless levels are Beginner, Intermediate, and Advanced: 1, 2, and 3.
-            # Disabled fails the separate trick requirement.
-            # Varia or Gravity prevents heat damage; Gravity prevents cold and lava damage.
-            # Varia reduces cold and lava damage to 75%.
-            return self._current_energy(inventory) > taken
-        if name == "Damage":
-            # Allow combat damage with the trick enabled or enough energy.
-            if self.trick_level("Combat") >= 1:
-                return True
-            return self._resource_ok("items", "Energy", amount, inventory)
-        if name == "OOB":
-            return self.trick_level("FloorClip") >= 1
-        return True
+    def _damage_ok(self, name, amount, inventory):
+        return self._current_energy(inventory) > self._database_damage_taken(name, amount, inventory)
 
-    # Find reachable areas.
+
 
     def _links(self, inventory: FrozenSet[str]):
         """Open forward and reverse edges for this inventory, computed once."""
@@ -817,356 +784,35 @@ class DreadLogic:
                 queue.append(src)
         return found
 
-    def _roam_targets(
-        self,
-        reached: AbstractSet[NodeId],
-        inventory: FrozenSet[str],
-        start: NodeId,
-    ) -> Set[NodeId]:
-        """Start component plus the largest strongly connected roam.
 
-        The intro spawn is often one-way. The largest component reachable from
-        there is the area you can actually move around in. A lock-in room such
-        as Charge Beam or the Dairon bomb upgrade is its own tiny component and
-        is not a target until an exit from that room is already open.
-        """
-        fwd_all, _rev = self._links(inventory)
-        fwd: Dict[NodeId, list] = {}
-        rev_local: Dict[NodeId, list] = {}
-        for node in reached:
-            outs = [target for target in fwd_all.get(node, ()) if target in reached]
-            fwd[node] = outs
-            for target in outs:
-                rev_local.setdefault(target, []).append(node)
-            rev_local.setdefault(node, [])
 
-        seen: Set[NodeId] = set()
-        order: list = []
-        for seed in reached:
-            if seed in seen:
-                continue
-            stack = [(seed, 0)]
-            seen.add(seed)
-            while stack:
-                current, index = stack[-1]
-                outs = fwd.get(current, ())
-                if index < len(outs):
-                    stack[-1] = (current, index + 1)
-                    nxt = outs[index]
-                    if nxt not in seen:
-                        seen.add(nxt)
-                        stack.append((nxt, 0))
-                else:
-                    stack.pop()
-                    order.append(current)
 
-        seen = set()
-        sccs: list = []
-        for node in reversed(order):
-            if node in seen:
-                continue
-            comp: list = []
-            stack = [node]
-            seen.add(node)
-            while stack:
-                current = stack.pop()
-                comp.append(current)
-                for prev in rev_local.get(current, ()):
-                    if prev not in seen:
-                        seen.add(prev)
-                        stack.append(prev)
-            sccs.append(comp)
 
-        if not sccs:
-            return {start}
-        start_comp = next((comp for comp in sccs if start in comp), None)
-        # Rooms with no exit form small isolated groups.
-        # The intro start may lead one way into the main area.
-        # Prefer the largest group the player can move around in.
-        # Ignore small groups that trap the player in one room.
-        others = [
-            comp for comp in sccs
-            if comp is not start_comp and len(comp) >= 4
-        ]
-        anchor = max(others, key=len) if others else (start_comp or [start])
-        targets = set(anchor)
-        if start_comp:
-            targets.update(start_comp)
-        else:
-            targets.add(start)
-        return targets
 
-    def _forward_hits(
-        self,
-        origin: NodeId,
-        goals: AbstractSet[NodeId],
-        inventory: FrozenSet[str],
-    ) -> bool:
-        if origin in goals:
-            return True
-        seen: Set[NodeId] = {origin}
-        queue: deque[NodeId] = deque((origin,))
-        while queue:
-            current = queue.popleft()
-            for target, requirement in self._adj.get(current, ()):
-                if target in seen:
-                    continue
-                if not self.evaluate_requirement(requirement, inventory):
-                    continue
-                if target in goals:
-                    return True
-                seen.add(target)
-                queue.append(target)
-        return False
 
-    def _grant_safe_events(
-        self,
-        inv: Set[str],
-        safe: AbstractSet[NodeId],
-        exclude: FrozenSet[str],
-    ) -> bool:
-        """Collect events standing in rooms that can already reach the start.
 
-        Skips negated events: collecting those can close the path back.
-        """
-        added = False
-        negated = self._negated_event_items
-        for node, event_item in self._event_items.items():
-            if event_item in exclude or event_item in inv or event_item in negated:
-                continue
-            if node not in safe:
-                continue
-            inv.add(event_item)
-            added = True
-        return added
 
-    def _grant_one_negated_safe_event(
-        self,
-        inv: Set[str],
-        safe: AbstractSet[NodeId],
-        start: NodeId,
-        exclude: FrozenSet[str],
-    ) -> bool:
-        """Collect negated events already inside rooms that can reach the start.
-
-        Tries them together first. An event is kept only when its node can still
-        reach the start with every candidate set. If the batch locks every
-        candidate out, fall back to the first event that is safe on its own.
-        """
-        negated = self._negated_event_items
-        candidates = [
-            (node, event_item)
-            for node, event_item in self._event_items.items()
-            if event_item in negated
-            and event_item not in inv
-            and event_item not in exclude
-            and node in safe
-        ]
-        if not candidates:
-            return False
-        trial = set(inv)
-        trial.update(event_item for _node, event_item in candidates)
-        trial_key = frozenset(trial)
-        reached = self._bfs_once(trial_key, start)
-        targets = self._roam_targets(reached, trial_key, start)
-        escapable = self._nodes_that_can_reach_any(targets, trial_key)
-        kept = [event_item for node, event_item in candidates if node in escapable]
-        if kept:
-            inv.update(kept)
-            return True
-        for node, event_item in candidates:
-            if self._forward_hits(node, targets, frozenset(inv | {event_item})):
-                inv.add(event_item)
-                return True
-        return False
-
-    def _grant_one_negated_stuck_event(
-        self,
-        inv: Set[str],
-        reached: AbstractSet[NodeId],
-        escapable: AbstractSet[NodeId],
-        start: NodeId,
-        exclude: FrozenSet[str],
-    ) -> bool:
-        """Collect one negated event in a pocket when triggering it opens the way out.
-
-        Boss rooms and central units are modeled this way: the node cannot reach
-        the start until the event is set, and the event is also a negate somewhere
-        else in the graph. The pickup item is still not assumed.
-        """
-        negated = self._negated_event_items
-        for node, event_item in self._event_items.items():
-            if event_item not in negated or event_item in inv or event_item in exclude:
-                continue
-            if node not in reached or node in escapable:
-                continue
-            trial = frozenset(inv | {event_item})
-            reached_now = self._bfs_once(trial, start)
-            targets = self._roam_targets(reached_now, trial, start)
-            if self._forward_hits(node, targets, trial):
-                inv.add(event_item)
-                return True
-        return False
-
-    def _pocket_rescue(
-        self,
-        inv: Set[str],
-        reached: AbstractSet[NodeId],
-        escapable: AbstractSet[NodeId],
-        start: NodeId,
-        exclude: FrozenSet[str],
-    ) -> bool:
-        """Collect events inside a no-return pocket when those events open a way out.
-
-        The item at a pickup is not assumed. A switch (event) in the room counts
-        only if, after triggering it, some node in the pocket can reach the start.
-        """
-        stuck = reached - escapable
-        if not stuck:
-            return False
-        local = set(inv)
-        before = set(local)
-        seeds = list(stuck)
-        goals = escapable | {start}
-        for _ in range(len(self._event_items) + 1):
-            hit, grew = self._pocket_bfs(seeds, local, goals, exclude)
-            if hit and (local - before):
-                inv.update(local)
-                return True
-            if not grew:
-                return False
-        return False
-
-    def _pocket_bfs(
-        self,
-        seeds: list,
-        local: Set[str],
-        goals: AbstractSet[NodeId],
-        exclude: FrozenSet[str],
-    ) -> Tuple[bool, bool]:
-        """Walk a stuck pocket. Returns (hit escape, gained one non-negated event)."""
-        negated = self._negated_event_items
-        seen: Set[NodeId] = set(seeds)
-        queue: deque[NodeId] = deque(seeds)
-        while queue:
-            current = queue.popleft()
-            event_item = self._event_items.get(current)
-            if (
-                event_item
-                and event_item not in local
-                and event_item not in exclude
-                and event_item not in negated
-            ):
-                local.add(event_item)
-                return False, True
-            if current in goals:
-                return True, False
-            inv_key = frozenset(local)
-            for target, requirement in self._adj.get(current, ()):
-                if target in seen:
-                    continue
-                if not self.evaluate_requirement(requirement, inv_key):
-                    continue
-                if target in goals:
-                    return True, False
-                seen.add(target)
-                queue.append(target)
-        return False, False
-
-    def _reachable_with_escape(
-        self,
-        inventory: FrozenSet[str],
-        start: NodeId,
-        exclude: FrozenSet[str],
-    ) -> Set[NodeId]:
-        """Reachable nodes the player can also leave.
-
-        Escape means a path back to the start component, or into the largest
-        roaming component (the main area you can move around in after a one-way
-        out of the intro). A one-room lock-in is not that component. The pickup
-        in the room is never assumed, so the Dairon bomb upgrade and the Artaria
-        charge beam room stay out of logic until an exit is already open.
-        """
-        inv: Set[str] = set(inventory)
-        limit = len(self._event_items) + 3
-        safe: Set[NodeId] = {start}
-        for _ in range(limit):
-            frozen = frozenset(inv)
-            reached = self._bfs_once(frozen, start)
-            targets = self._roam_targets(reached, frozen, start)
-            escapable = self._nodes_that_can_reach_any(targets, frozen)
-            safe = reached & escapable
-            if self._grant_safe_events(inv, safe, exclude):
-                continue
-            if self._grant_one_negated_safe_event(inv, safe, start, exclude):
-                continue
-            if self._grant_one_negated_stuck_event(inv, reached, escapable, start, exclude):
-                continue
-            if self._pocket_rescue(inv, reached, escapable, start, exclude):
-                continue
-            return safe
-        frozen = frozenset(inv)
-        return self._bfs_once(frozen, start) & self._nodes_that_can_reach(start, frozen)
-
-    def get_reachable_nodes(
-        self,
-        inventory: FrozenSet[str],
-        start: Optional[NodeId] = None,
-        collect_events: bool = True,
-        exclude_auto_events: Optional[AbstractSet[str]] = None,
-    ) -> Set[NodeId]:
-        """BFS from start, optionally granting event items as their nodes become reachable.
-
-        A check counts only when the player can reach it and leave. The pause-map
-        catalog search skips that escape check.
-        """
+    def get_reachable_nodes(self, inventory, start=None, collect_events=True,
+                            exclude_auto_events=None):
         start = start or self.starting_node
         exclude = frozenset(exclude_auto_events or ())
-        # Save results only for the default search with all events enabled.
-        # The ignore-tricks setting stays fixed during each search.
-        # Clear saved results when that setting changes.
-        cache_ok = (
-            collect_events
-            and not exclude
-            and start == self.starting_node
-        )
-        catalog_fast = bool(getattr(self, "_catalog_fast", False))
-        cache_key = (inventory, catalog_fast)
-        if cache_ok and cache_key in self._reachable_cache:
-            return self._reachable_cache[cache_key]
-
-        if not collect_events:
-            return self._bfs_once(inventory, start)
-
-        # The pause-map list needs many searches.
-        # Skip escape checks there, but keep them for item placement.
-        if not catalog_fast:
-            reachable = self._reachable_with_escape(inventory, start, exclude)
-            if cache_ok:
-                self._reachable_cache[cache_key] = reachable
-                if len(self._reachable_cache) > 8192:
-                    self._reachable_cache.clear()
-            return reachable
-
-        inv: Set[str] = set(inventory)
-        reachable = {start}
-        for _ in range(len(self._event_items) + 2):
-            # Restart from all reached nodes after collecting a room event.
-            reachable = self._bfs_once(frozenset(inv), reachable)
-            gained = False
-            for node, event_item in self._event_items.items():
-                if event_item in exclude:
-                    continue
-                if node in reachable and event_item not in inv:
-                    inv.add(event_item)
-                    gained = True
-            if not gained:
+        key = (inventory, start, collect_events, exclude, bool(getattr(self, "_ignore_tricks", False)))
+        if key in self._reachable_cache:
+            return self._reachable_cache[key]
+        inv = set(inventory)
+        while True:
+            reachable = self._bfs_once(frozenset(inv), start)
+            additions = {item for node, item in self._event_items.items()
+                         if node in reachable and item not in inv and item not in exclude}
+            from .native_graph import visited_token
+            additions.update(visited_token(node) for node in self._visit_dependencies & reachable
+                             if visited_token(node) not in inv)
+            if not collect_events or not additions:
                 break
-
-        if cache_ok:
-            self._reachable_cache[cache_key] = reachable
-            if len(self._reachable_cache) > 8192:
-                self._reachable_cache.clear()
+            inv.update(additions)
+        if len(self._reachable_cache) > 8192:
+            self._reachable_cache.clear()
+        self._reachable_cache[key] = reachable
         return reachable
 
     def can_reach_node(self, node: NodeId, state: CollectionState) -> bool:
@@ -1176,7 +822,7 @@ class DreadLogic:
     def can_reach_location_name(self, location_name: str, state: CollectionState) -> bool:
         node = self.pickup_nodes.get(location_name)
         if node is None:
-            # Name event locations.
+
             parts = location_name.split(" - ", 2)
             if len(parts) == 3:
                 node = (parts[0], parts[1], parts[2])
@@ -1188,7 +834,7 @@ class DreadLogic:
         self._reachable_cache.clear()
         self._link_cache.clear()
 
-    # Map display and path explanations.
+
 
     def node_for_location(self, location_name: str) -> Optional[NodeId]:
         node = self.pickup_nodes.get(location_name)
@@ -1213,22 +859,22 @@ class DreadLogic:
 
     def _item_fact_label(self, rname: str, amount: int) -> Optional[str]:
         if rname.startswith("Artifact"):
-            return "Metroid DNA" if amount <= 1 else f"Metroid DNA (×{amount})"
+            return "Metroid DNA" if amount <= 1 else f"Metroid DNA (Ã—{amount})"
         if rname not in ITEM_SHORT_TO_AP:
             return None
         ap = ITEM_SHORT_TO_AP[rname]
         if ap is None:
             return None
         if ap == "__missile_ammo__":
-            return "Missiles" if amount <= 1 else f"Missiles (×{amount})"
+            return "Missiles" if amount <= 1 else f"Missiles (Ã—{amount})"
         if ap == "__pb_ammo__":
-            return "Power Bombs" if amount <= 1 else f"Power Bombs (×{amount})"
+            return "Power Bombs" if amount <= 1 else f"Power Bombs (Ã—{amount})"
         if ap == "__energy__":
             return f"Energy ({amount})"
         if ap == "Flash Shift Upgrade":
-            return "Flash Shift Upgrade" if amount <= 1 else f"Flash Shift chains (×{amount})"
+            return "Flash Shift Upgrade" if amount <= 1 else f"Flash Shift chains (Ã—{amount})"
         if ap == "Metroid DNA":
-            return "Metroid DNA" if amount <= 1 else f"Metroid DNA (×{amount})"
+            return "Metroid DNA" if amount <= 1 else f"Metroid DNA (Ã—{amount})"
         return ap
 
     def _trick_fact_label(self, rname: str, amount: int) -> str:
@@ -1390,7 +1036,7 @@ class DreadLogic:
             return
         rtype = data.get("type")
         rname = data.get("name")
-        amount = int(data.get("amount", 1) or 1)
+        amount = int(data.get("amount", 1))
         if rtype == "items":
             self._add_unique(items, seen_items, self._item_fact_label(rname, amount))
         elif rtype == "tricks":
@@ -1450,7 +1096,7 @@ class DreadLogic:
             return []
         rtype = data.get("type")
         rname = data.get("name")
-        amount = int(data.get("amount", 1) or 1)
+        amount = int(data.get("amount", 1))
         items: list = []
         tricks: list = []
         events: list = []
@@ -1661,8 +1307,8 @@ class DreadLogic:
             "error": "",
         }
 
-    # Abilities the pause-map panel can show, in display order.
-    # Use requirement names for checks and labels for display.
+
+
     _PANEL_ABILITIES: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
         ("Morph Ball", ("Morph Ball",)),
         ("Bomb", ("Bomb",)),
@@ -2016,9 +1662,9 @@ class DreadLogic:
             rank = {label: i for i, label in enumerate(order)}
             targets = set(nodes)
             empty: FrozenSet[str] = frozenset()
-            # Try the smallest item sets first.
-            # Try useful combinations such as Morph Ball and Bomb together.
-            # Do not add unrelated beams to every search.
+
+
+
             seq = 0
             heap: list = [(0, 0, empty)]
             seen = {empty}
@@ -2059,8 +1705,8 @@ class DreadLogic:
                             missing = clause - current
                             if not missing or len(current) >= 6:
                                 continue
-                            # Add one item at a time.
-                            # Adding every door item at once creates too many searches.
+
+
                             for label in missing:
                                 bundles.add(current | frozenset((label,)))
                 for nxt in bundles:

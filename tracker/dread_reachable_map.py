@@ -80,7 +80,7 @@ def format_apply_reachable_lua(areas: Iterable[RegionArea]) -> str:
             continue
         by_scenario.setdefault(scenario, []).append(area)
 
-    # Send a small Lua table mapping scenarios to area lists.
+
     parts: List[str] = []
     for scenario in sorted(by_scenario):
         names = sorted(set(by_scenario[scenario]))

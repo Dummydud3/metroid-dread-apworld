@@ -1,4 +1,4 @@
-# Prime 1 settings taken from a working multiworld.
+
 import json
 import os
 
@@ -9,8 +9,8 @@ def load_complete_prime_config():
     with open(path, "r", encoding="utf-8") as f:
         return json.load(f)
 
-# Keep settings here so the preset helper needs no extra file.
-COMPLETE_PRIME_CONFIG = None  # Read the settings on first use.
+
+COMPLETE_PRIME_CONFIG = None
 
 def get_embedded_prime_config():
     """Get the complete Prime config, loading it once and caching."""
@@ -19,6 +19,6 @@ def get_embedded_prime_config():
         try:
             COMPLETE_PRIME_CONFIG = load_complete_prime_config()
         except:
-            # Use basic settings if the full file is missing.
+
             COMPLETE_PRIME_CONFIG = {}
     return COMPLETE_PRIME_CONFIG

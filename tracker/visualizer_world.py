@@ -331,7 +331,7 @@ def loop_fraction_inside(
     return hits / (len(pts) + 1)
 
 
-# Treat small doorway overlays separately from walkable rooms.
+
 FLOOR_MIN_AREA = 120_000.0
 
 

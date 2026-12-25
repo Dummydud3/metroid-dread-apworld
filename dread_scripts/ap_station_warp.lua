@@ -1,8 +1,8 @@
--- Press Y on a selected pause-map station to ask about warping.
--- A confirms and B cancels; other map controls keep their normal behavior.
--- Default to visited stations and global reach; read both settings from Init.
--- Never warp without a spawn point or open this prompt during gameplay.
--- Read the map cursor only after startup; early dialog reads can crash.
+
+
+
+
+
 
 ApStationWarp = ApStationWarp or {
   did_install = false,
@@ -12,16 +12,16 @@ ApStationWarp = ApStationWarp or {
   a_was = false,
   b_was = false,
   y_was = false,
-  -- False allows the marker list; true closes it again.
+
   block_marker = false,
   seen_start = nil,
   seen_scenario = nil,
   did_probe = false,
   level_id = "c10_samus",
   snap_radius = 1500,
-  -- The snapped cursor can be 150 units from the icon; stations are much farther apart.
+
   lock_radius = 800,
-  -- On 1.0.0, follow the minimap manager pointer at 0x38, then cursor offset 0x560.
+
   view_ptr_off = 0x38,
   view_xy_off = 0x560,
 }
@@ -35,8 +35,13 @@ ApStationWarp.view_xy_off = 0x560
 local BB_KEY = "AP_VisitedStations"
 local BB_USED_PREFIX = "AP_StationUsed_"
 local MSG_KEY = "GUI_AP_STATION_WARP"
+local HIGHLIGHT_LABEL = "IngameMenuRoot.mapmenucomposition.CLabelHighlightIcons"
+local HIGHLIGHT_HINT = "#GUI_MAPMENU_LABEL_HIGHLIGHT_ICONS"
 
--- Stations of the same kind are at least about 6,400 units apart.
+local WARP_HINT = string.char(0xe1, 0xa0, 0x83) .. " WARP TO HERE"
+local POPUP_INPUT_LOCK = "ApStationWarpPopup"
+
+
 local KIND_NOUN = {
   save = "save station",
   map = "map station",
@@ -61,7 +66,7 @@ local SAVE_PLATFORM_CHARCLASSES = {
   weightactivatedplatform_map = true,
 }
 
--- Station fields: scenario, kind, usable, plate, x, y, region, area.
+
 local CATALOG = {
   { "s010_cave", "map", "PRP_CV_MapStation001", "PRP_CV_MapStation001_WeightPlate", -13150, -2100, "Artaria", "Map Station" },
   { "s010_cave", "nav", "PRP_CV_AccessPoint001", "PRP_CV_AccessPoint001_WeightPlate", 7850, -7400, "Artaria", "Navigation Station South" },
@@ -135,6 +140,21 @@ function ApStationWarp.IsEnabled()
   return Init ~= nil and Init.bStationMapWarp == true
 end
 
+local function set_popup_input_blocked(blocked)
+  local held = ApStationWarp._popup_input_blocked == true
+  if held == blocked or not (GUI and GUI.SetIgnoreInput) then
+    return
+  end
+
+
+  if pcall(GUI.SetIgnoreInput, blocked, POPUP_INPUT_LOCK) then
+    ApStationWarp._popup_input_blocked = blocked
+    if GUI.FlushInput then
+      pcall(GUI.FlushInput)
+    end
+  end
+end
+
 local function inputs(...)
   if not Input or not Input.CheckInputs then
     return false
@@ -143,7 +163,7 @@ local function inputs(...)
   return ok and held == true
 end
 
--- Lua 5.1 can store button bits through 2^23 exactly.
+
 local function bor32(a, b)
   a = math.floor(tonumber(a) or 0)
   b = math.floor(tonumber(b) or 0)
@@ -181,9 +201,9 @@ local function btest(mask, bit)
   return math.floor(mask / bit) % 2 >= 1
 end
 
--- The ODR patch replaces this debug input reader with an Npad reader.
--- Support controller slots 1 through 8 and handheld mode.
--- The reader ignores its arguments; A is bit 0, B bit 1, and Y bit 3.
+
+
+
 local function pad_mask()
   local mask = 0
   if not (Game and Game.IsDebugPadButtonPressed) then
@@ -282,8 +302,8 @@ function ApStationWarp.LoadVisited()
   if not ps or not Blackboard or not Blackboard.GetProp then
     return
   end
-  -- Read only complete station names from older saves.
-  -- The engine may have cut off names past its 256-character string limit.
+
+
   local blob = Blackboard.GetProp(ps, BB_KEY)
   if type(blob) == "string" then
     for token in string.gmatch(blob, "[^;]+") do
@@ -308,10 +328,10 @@ function ApStationWarp.SaveVisited()
   if not ps or not Blackboard or not Blackboard.SetProp then
     return
   end
-  -- Save one true/false flag per station instead of one growing name list.
-  -- The saved string has a fixed size; pcall cannot catch writes past it.
-  -- Use actor names to keep station keys stable.
-  -- Reordering or adding stations will not change those keys.
+
+
+
+
   local saved = true
   for _, entry in ipairs(ApStationWarp.stations or {}) do
     local usable = entry.scenario .. "|" .. entry.usable
@@ -407,7 +427,7 @@ function ApStationWarp.Reach()
   if reach == "local" then
     return "local"
   end
-  -- Default to allowing a station in another map region.
+
   return "global"
 end
 
@@ -428,8 +448,8 @@ function ApStationWarp.HasSpawn(entry)
     and type(entry.plate) == "string" and entry.plate ~= ""
 end
 
--- Visible allows any station with a spawn; visited allows used stations only.
--- Never warp to a station without a spawn point.
+
+
 function ApStationWarp.OfferWarp(entry)
   if not ApStationWarp.ReachAllows(entry) then
     return false
@@ -482,14 +502,15 @@ function ApStationWarp.WarpTo(entry)
     log("warp refused: cannot close pause menu")
     return false
   end
-  -- The confirmation animation finished. Release every hold before sending
-  -- the same GUI event as the Plus button.
+
+
   ApStationWarp._warp_transition = true
   ApStationWarp._depart_entry = entry
   ApStationWarp._depart_ticks = 0
   ApStationWarp._hold_map = 0
   ApStationWarp._b_lock_ticks = 0
   ApStationWarp.block_marker = false
+  set_popup_input_blocked(false)
   if GUI and GUI.FlushInput then
     pcall(GUI.FlushInput)
   end
@@ -500,7 +521,7 @@ function ApStationWarp.WarpTo(entry)
     log("pause-menu close failed: " .. tostring(closed))
     return false
   end
-  -- Give the menu a GUI frame to close before loading the destination.
+
   Game.AddGUISF(0, "ApStationWarp.FinishWarp", "")
   return true
 end
@@ -509,8 +530,8 @@ function ApStationWarp_OnAccept()
   if ApStationWarp.HideBox then
     ApStationWarp.HideBox()
   end
-  -- Finish closing the prompt before warping.
-  -- The unused-station notice has no pending warp.
+
+
   local entry = ApStationWarp.pending
   if entry ~= nil and not ApStationWarp.OfferWarp(entry) then
     entry = nil
@@ -518,19 +539,18 @@ function ApStationWarp_OnAccept()
   ApStationWarp._warp_entry = entry
   ApStationWarp.pending = nil
   ApStationWarp.prompt_open = false
-  -- Keep the pause map open until the prompt closes.
-  -- Otherwise A can also close the map during the animation.
-  -- It makes perfect since in my head, I cannot understand why the pause menu doesn't close, idk what im missing here
+
+
   ApStationWarp._hold_map = 30
   if ApStationWarp.HoldMapOpen then
     ApStationWarp.HoldMapOpen()
   end
-  if ApStationWarp.HideNativePopup then
-    ApStationWarp.HideNativePopup("hud_ok")
-  elseif ApStationWarp._warp_entry then
-    local entry = ApStationWarp._warp_entry
+  if not ApStationWarp.HideNativePopup("hud_ok") then
     ApStationWarp._warp_entry = nil
-    ApStationWarp.WarpTo(entry)
+    set_popup_input_blocked(false)
+    if entry ~= nil then
+      ApStationWarp.WarpTo(entry)
+    end
   end
 end
 
@@ -538,8 +558,8 @@ function ApStationWarp_OnDecline()
   if ApStationWarp.HideBox then
     ApStationWarp.HideBox()
   end
-  if ApStationWarp.HideNativePopup then
-    ApStationWarp.HideNativePopup("hud_back")
+  if not ApStationWarp.HideNativePopup("hud_back") then
+    set_popup_input_blocked(false)
   end
   ApStationWarp.prompt_open = false
   ApStationWarp.pending = nil
@@ -589,17 +609,17 @@ local function map_open()
   if root == nil then
     return false
   end
-  -- The map's Visible flag stays true after unpausing.
-  -- Use Enabled to tell whether the page is actually open.
-  -- Checking Visible alone would allow prompts during gameplay.
-  -- The old cursor position also remains after unpausing.
-  -- Skip these property reads during the first startup ticks.
-  -- Reading the dialog during boot can crash the game.
+
+
+
+
+
+
   return flag_on(root, "Enabled") and flag_on(root, "Visible")
 end
 
 function ApStationWarp.ClosePauseMenu()
-  -- Start toggles the page. Do not reopen it if it has already closed.
+
   if not map_open() then
     return true
   end
@@ -610,11 +630,8 @@ function ApStationWarp.ClosePauseMenu()
   if not GUI or type(GUI.DispatchEvent) ~= "function" then
     return false
   end
-  -- GUI event "Start" is event 33 (Plus). CIngameMenu::OnEvent dispatches it
-  -- through virtual slot 0x110 into the menu's state transition handler.
-  -- Let that handler close the page, play its animation, and release pause;
-  -- setting Enabled/Visible or changing the game mode bypasses those steps.
-  GUI.DispatchEvent(menu, "Start")
+
+  GUI.DispatchEvent(menu, "Start", {})
   return true
 end
 
@@ -641,14 +658,18 @@ function ApStationWarp.FinishWarp()
     return
   end
   ApStationWarp._depart_ticks = (ApStationWarp._depart_ticks or 0) + 1
-  local closing = map_open()
+  local map_active = map_open()
+  local paused, mode
+  local closing = map_active
   if Game and type(Game.IsGamePaused) == "function" then
-    local ok, paused = pcall(Game.IsGamePaused)
-    closing = closing or not ok or paused
+    local ok, result = pcall(Game.IsGamePaused)
+    paused = result
+    closing = closing or not ok or result
   end
   if Game and type(Game.GetCurrentGameModeID) == "function" then
-    local ok, mode = pcall(Game.GetCurrentGameModeID)
-    closing = closing or not ok or mode ~= "INGAME"
+    local ok, result = pcall(Game.GetCurrentGameModeID)
+    mode = result
+    closing = closing or not ok or result ~= "INGAME"
   end
   if closing then
     if ApStationWarp._depart_ticks < 120 then
@@ -656,7 +677,8 @@ function ApStationWarp.FinishWarp()
     else
       ApStationWarp._depart_entry = nil
       ApStationWarp._warp_transition = false
-      log("warp cancelled: pause map did not close")
+      log(string.format("warp cancelled: pause map did not close (map=%s, paused=%s, mode=%s)",
+        tostring(map_active), tostring(paused), tostring(mode)))
     end
     return
   end
@@ -688,8 +710,8 @@ local function text_of(obj)
   if obj == nil then
     return nil
   end
-  -- Read label text through _Text_GetterFunction.
-  -- Read it only when the label is visible, never during script loading.
+
+
   local value = getter(obj, "Text")
   if type(value) == "string" and value ~= "" then
     return value
@@ -701,6 +723,34 @@ local function text_of(obj)
     end
   end
   return nil
+end
+
+local function update_warp_hint(show_warp)
+  local original = ApStationWarp._highlight_hint
+  if (not show_warp and original == nil) or not (GUI and GUI.SetLabelText) then
+    return
+  end
+  local label = display_object(HIGHLIGHT_LABEL)
+  if label == nil then
+    return
+  end
+  local visible = flag_on(label, "Visible")
+  local current = visible and text_of(label) or nil
+  if show_warp then
+    if visible and current ~= WARP_HINT and (current ~= nil or original == nil) then
+      if pcall(GUI.SetLabelText, label, WARP_HINT) then
+        ApStationWarp._highlight_hint = current or HIGHLIGHT_HINT
+      end
+    end
+    return
+  end
+
+  if current == nil or current == WARP_HINT then
+    if not pcall(GUI.SetLabelText, label, original) then
+      return
+    end
+  end
+  ApStationWarp._highlight_hint = nil
 end
 
 local function kind_from_label(text)
@@ -835,8 +885,8 @@ local function player_xy()
   return tonumber(x), tonumber(y)
 end
 
--- Other game versions may store the cursor behind another pointer.
--- Find the matching coordinates while the map is centered on Samus.
+
+
 local function discover_view()
   if not (OdrMap and OdrMap.ReadU64 and OdrMap.ReadFloatsAbs) then
     return false
@@ -895,10 +945,10 @@ local function read_gui_point(path, ptr_off, xy_off)
   return world_xy(rows[1], rows[2])
 end
 
--- Try the 1.0.0 cursor at offsets 0x38 and 0x560 first.
--- If it is invalid, try the map's coordinates at 0x10 and 0x4C0.
--- Do not search near Samus; that can select the player icon instead.
--- Use the station the player is actually pointing at.
+
+
+
+
 local function view_points()
   local points = {}
   local function add(x, y)
@@ -935,10 +985,10 @@ local function shown_scenario(header_text)
   return current_scenario(), false
 end
 
--- The pause map snaps the cursor to the icon under it.
--- Use that selection, not the list of visited stations.
--- In local mode, require the selected station's scenario to match.
--- Distance alone does not make a station valid.
+
+
+
+
 local function nearest_locked(scenario, x, y)
   if not scenario or x == nil or y == nil then
     return nil, nil
@@ -976,9 +1026,9 @@ local function marker_dialog()
   return display_object(MARKER_DIALOG)
 end
 
--- Use this only when block_marker is enabled.
--- Do not read this dialog's getter or setter properties.
--- Those reads can crash during startup.
+
+
+
 function ApStationWarp.BlockMarkerOpen()
   local dlg = marker_dialog()
   if dlg and GUI and GUI.SetProperties then
@@ -994,8 +1044,8 @@ local function play_ui_sound(name)
   if string.sub(path, 1, 7) ~= "system/" then
     path = "system/snd/presets/hud/" .. path
   end
-  -- Use the same sound call as the pause menu.
-  -- Pass the required volume, level, loop flag, and final number.
+
+
   if Game.PlayGUISound then
     local ok = pcall(Game.PlayGUISound, path, 1, 1, false, 1)
     if ok then
@@ -1007,12 +1057,12 @@ local function play_ui_sound(name)
   end
 end
 
--- Play the popup's open and close animations over 15 frames.
--- Open horizontally then vertically; close in the reverse order.
--- Show text after the window has fully opened.
--- Use scale 0.999 because SetProperties ignores 1.
+
+
+
+
 local POPUP_FRAMES = 15
--- Tick runs about 1.5 times per frame; 0.7 seconds is about 63 calls.
+
 local B_LOCK_TICKS = 63
 local POPUP_OPEN_X = { { 0, 0.01 }, { 7, 0.999 }, { POPUP_FRAMES, 0.999 } }
 local POPUP_OPEN_Y = { { 0, 0.01 }, { 7, 0.01 }, { POPUP_FRAMES, 0.999 } }
@@ -1055,11 +1105,11 @@ local function popup_obj(path)
   return display_object(path)
 end
 
--- The save-station question shares popupcomposition.
--- Its text getter returns empty even while text is visible.
--- Restoring that empty text would clear the save box.
--- Restore the save question after the warp prompt closes.
--- Reopen the panel because closing leaves it nearly invisible.
+
+
+
+
+
 local SAVE_POPUP_TEXT = "Save your progress?|Hold "
   .. string.char(225, 160, 134)
   .. " and "
@@ -1152,9 +1202,9 @@ function ApStationWarp.AdvancePopupAnim()
   if anim == nil then
     return
   end
-  -- Both GuiTick and the input hook call Tick.
-  -- Hold each animation frame for 1.5 ticks.
-  -- This keeps each 15-frame animation near a quarter second.
+
+
+
   anim.acc = (anim.acc or 0) + 1
   if anim.acc < 1.5 then
     return
@@ -1193,8 +1243,8 @@ function ApStationWarp.ShowNativePopup(text)
   local press = display_object("popupcomposition.Panel.PressAText")
   if press then
     pcall(GUI.SetProperties, press, { Visible = false })
-    -- GUI_AP_STATION_OK includes the same A-button icon as ACCEPT.
-    -- Plain OK text has no button icon.
+
+
     pcall(GUI.SetLabelText, press, ApStationWarp._popup_ok and "#GUI_AP_STATION_OK" or "#GUI_GENERAL_LABEL_ACCEPT")
   end
   local cancel = display_object("popupcomposition.Panel.Option1Text")
@@ -1206,8 +1256,8 @@ function ApStationWarp.ShowNativePopup(text)
     pcall(GUI.SetProperties, opt2, { Visible = false, Enabled = false })
   end
   pcall(GUI.SetProperties, pop, { Enabled = true, Visible = true, Depth = 50 })
-  -- GUI.ShowMessage uses the same popup as this prompt.
-  -- Hide only prompts opened by this script.
+
+
   ApStationWarp._owns_popup = true
   ApStationWarp._popup_closing = 0
   ApStationWarp._anim = { kind = "open", frame = 0 }
@@ -1217,18 +1267,24 @@ function ApStationWarp.ShowNativePopup(text)
 end
 
 function ApStationWarp.HideNativePopup(sound_name)
+  if not ApStationWarp._owns_popup then
+    return false
+  end
   local pop = display_object("popupcomposition")
   if pop == nil or not (GUI and GUI.SetProperties) then
-    return
+    ApStationWarp._anim = nil
+    ApStationWarp.ForceHideNativePopup()
+    return false
   end
   pcall(GUI.SetProperties, pop, { Enabled = true, Visible = true, Depth = 50 })
   ApStationWarp._popup_closing = 0
   ApStationWarp._anim = { kind = "close", frame = 0 }
-  -- Ignore B for 0.7 seconds after closing starts so the map stays open.
+
   ApStationWarp._b_lock_ticks = B_LOCK_TICKS
   ApStationWarp.ApplyPopupFrame("close", 0)
   play_ui_sound("hud_bigwindow_close")
   play_ui_sound(sound_name)
+  return true
 end
 
 function ApStationWarp.ForceHideNativePopup()
@@ -1244,6 +1300,7 @@ function ApStationWarp.ForceHideNativePopup()
   end
   ApStationWarp._popup_closing = 0
   ApStationWarp._owns_popup = false
+  set_popup_input_blocked(false)
   restore_popup_text()
 end
 
@@ -1270,8 +1327,8 @@ function ApStationWarp.HideBox()
       box:Hide()
     end)
   end
-  -- Hide can leave the full-screen GUI root enabled.
-  -- That root can block map controls and turn later A presses into markers.
+
+
   if box and box.root and GUI and GUI.SetProperties then
     pcall(GUI.SetProperties, box.root, { Enabled = false, Visible = false })
     if box.main then
@@ -1381,6 +1438,7 @@ local function open_prompt(entry)
     log("prompt box failed: " .. tostring(err))
     return
   end
+  set_popup_input_blocked(true)
   log(string.format(
     "prompt %s %s",
     tostring(entry.area),
@@ -1514,8 +1572,8 @@ local function longest_area_matches(text, scenario)
   return matches
 end
 
--- Read the selected icon's name from Inspector-Label.
--- Use cursor coordinates only to choose between matching labels.
+
+
 local function entry_from_inspector()
   local text = inspector_label()
   text = plain_label(text)
@@ -1636,21 +1694,20 @@ function ApStationWarp.OnMarkerCreated(arg)
   if entry == nil then
     return
   end
-  -- Do not also confirm a warp with the A press that placed a marker.
+
   ApStationWarp.a_was = true
   log(string.format("marker-hover %s dist=%.0f", tostring(entry.area), dist or -1))
   open_prompt(entry)
 end
 
 function ApStationWarp.Tick()
-  if ApStationWarp._warp_transition then
+  if ApStationWarp._warp_transition or not ApStationWarp.IsEnabled() then
+    set_popup_input_blocked(false)
+    update_warp_hint(false)
     return
   end
-  if not ApStationWarp.IsEnabled() then
-    return
-  end
-  -- Avoid touching the marker dialog during startup.
-  -- Skip the first frames before the pause map is ready.
+
+
   ApStationWarp._boot_ticks = (ApStationWarp._boot_ticks or 0) + 1
   if ApStationWarp._boot_ticks < 90 then
     return
@@ -1663,6 +1720,7 @@ function ApStationWarp.Tick()
     ApStationWarp.AdvancePopupAnim()
   end
   if ApStationWarp._warp_transition then
+    update_warp_hint(false)
     return
   end
   pcall(ApStationWarp.SyncSpawn)
@@ -1681,14 +1739,15 @@ function ApStationWarp.Tick()
   end
   if not open then
     if ApStationWarp.prompt_open or ApStationWarp._anim ~= nil then
-      -- Opening the popup can briefly make the map page seem closed.
-      -- Keep our own warp prompt open through that change.
-      -- Leave GUI.ShowMessage popups alone.
+
+
+
       ApStationWarp.HoldMapOpen()
       open = true
     else
-      -- Keep ignoring B briefly after the prompt begins closing.
-      -- Do this even if the map page briefly seems closed.
+      update_warp_hint(false)
+
+
       if b_lock and (btest(pad_mask(), 2) or inputs("B")) then
         if GUI and GUI.FlushInput then
           pcall(GUI.FlushInput)
@@ -1698,9 +1757,9 @@ function ApStationWarp.Tick()
         ApStationWarp._status = "b-lock"
         return
       end
-      -- Visible and the old cursor position remain after unpausing.
-      -- Enabled turns off during gameplay.
-      -- Do not let that old selection open a prompt with Y.
+
+
+
       if ApStationWarp._owns_popup and ApStationWarp.ForceHideNativePopup then
         ApStationWarp.ForceHideNativePopup()
       end
@@ -1718,7 +1777,7 @@ function ApStationWarp.Tick()
   end
 
   if ApStationWarp.prompt_open then
-    -- Keep the save-station window open while its question is showing.
+
     local pop = display_object("popupcomposition")
     if pop and ApStationWarp._owns_popup and GUI and GUI.SetProperties then
       pcall(GUI.SetProperties, pop, { Enabled = true, Visible = true, Depth = 50 })
@@ -1736,7 +1795,11 @@ function ApStationWarp.Tick()
   if not ApStationWarp.prompt_open and box and (object_enabled(box.root) or object_enabled(box.main)) then
     ApStationWarp.HideBox()
   end
-  local entry, dist, x, y = hovered_station()
+  local entry, dist, x, y
+  if not ApStationWarp.prompt_open and ApStationWarp._anim == nil then
+    entry, dist, x, y = hovered_station()
+    update_warp_hint(entry ~= nil and entry.kind == "save" and ApStationWarp.OfferWarp(entry))
+  end
   local mask = pad_mask()
   ApStationWarp._pad = mask
   ApStationWarp._lock = entry and entry.area or nil
@@ -1750,7 +1813,7 @@ function ApStationWarp.Tick()
 
   local a_down = btest(mask, 1) or inputs("A")
   local b_down = btest(mask, 2) or inputs("B")
-  -- Y is bit 3; the debug input name for it is SQUARE.
+
   local y_down = btest(mask, 8) or inputs("Y") or inputs("SQUARE")
   local a_pressed = a_down and not ApStationWarp.a_was
   local b_pressed = b_down and not ApStationWarp.b_was
@@ -1760,8 +1823,8 @@ function ApStationWarp.Tick()
   ApStationWarp.y_was = y_down
   local closing = ApStationWarp._anim ~= nil and ApStationWarp._anim.kind == "close"
   if closing then
-    -- After confirming, block more A, B, and Y presses from the map.
-    -- Wait until the prompt finishes closing.
+
+
     if GUI and GUI.FlushInput then
       pcall(GUI.FlushInput)
     end
@@ -1770,7 +1833,7 @@ function ApStationWarp.Tick()
     return
   end
   if b_lock and b_down then
-    -- Block presses for 0.7 seconds from the start of closing.
+
     if GUI and GUI.FlushInput then
       pcall(GUI.FlushInput)
     end
@@ -1780,7 +1843,7 @@ function ApStationWarp.Tick()
     return
   end
   if ApStationWarp.prompt_open then
-    -- Consume B after reading it so the pause map cannot also close.
+
     if GUI and GUI.FlushInput then
       pcall(GUI.FlushInput)
     end
@@ -1797,10 +1860,10 @@ function ApStationWarp.Tick()
     end
     return
   end
-  -- Leave A for world-map navigation and markers.
-  -- Let Y open a warp prompt only on the open pause map.
-  -- The selected station stays in memory after unpausing.
-  -- Ignore it when Y is pressed during gameplay.
+
+
+
+
   local map_visible = false
   local ok_visible, visible_now = pcall(map_open)
   if ok_visible then
@@ -1809,7 +1872,8 @@ function ApStationWarp.Tick()
   if not map_visible or not y_pressed or entry == nil then
     if y_pressed and map_visible then
       ApStationWarp._status = "y-idle"
-      log("Y detected, no station lock: " .. tostring(inspector_label()) .. " pad=" .. tostring(mask))
+      log(string.format("Y detected, no station lock (label=%s, map=%s, cursor=%s/%s, pad=%s)",
+        tostring(inspector_label()), tostring(header_scenario()), tostring(x), tostring(y), tostring(mask)))
     end
     return
   end
@@ -1885,9 +1949,16 @@ function ApStationWarp.Install()
   if type(Scenario.OnLoadScenarioFinished) == "function" then
     local orig_onload = Scenario.OnLoadScenarioFinished
     Scenario.OnLoadScenarioFinished = function(...)
+      ApStationWarp._anim = nil
+      set_popup_input_blocked(false)
+      ApStationWarp.ForceHideNativePopup()
+      ApStationWarp.HideBox()
       local result = orig_onload(...)
       ApStationWarp.prompt_open = false
       ApStationWarp._warp_transition = false
+      ApStationWarp._warp_entry = nil
+      ApStationWarp._hold_map = 0
+      ApStationWarp._b_lock_ticks = 0
       ApStationWarp._depart_entry = nil
       ApStationWarp.pending = nil
       ApStationWarp.a_was = false

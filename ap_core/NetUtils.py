@@ -22,14 +22,14 @@ class HintStatus(ByValue, enum.IntEnum):
 
 class JSONMessagePart(typing.TypedDict, total=False):
     text: str
-    # optional
+
     type: str
     color: str
-    # owning player for location/item
+
     player: int
-    # if type == item indicates item flags
+
     flags: int
-    # if type == hint_status
+
     hint_status: HintStatus
 
 
@@ -53,11 +53,11 @@ class SlotType(ByValue, enum.IntFlag):
 
 
 class Permission(ByValue, enum.IntFlag):
-    disabled = 0b000  # 0, completely disables access
-    enabled = 0b001  # 1, allows manual use
-    goal = 0b010  # 2, allows manual use after goal completion
-    auto = 0b110  # 6, forces use after goal completion, only works for release
-    auto_enabled = 0b111  # 7, forces use after goal completion, allows manual use any time
+    disabled = 0b000
+    enabled = 0b001
+    goal = 0b010
+    auto = 0b110
+    auto_enabled = 0b111
 
     @staticmethod
     def from_text(text: str):
@@ -84,7 +84,7 @@ class NetworkSlot(typing.NamedTuple):
     name: str
     game: str
     type: SlotType
-    group_members: Sequence[int] = ()  # only populated if type == group
+    group_members: Sequence[int] = ()
 
 
 class NetworkItem(typing.NamedTuple):
@@ -96,7 +96,7 @@ class NetworkItem(typing.NamedTuple):
 
 
 def _scan_for_TypedTuples(obj: typing.Any) -> typing.Any:
-    if isinstance(obj, tuple) and hasattr(obj, "_fields"):  # NamedTuple is not actually a parent class
+    if isinstance(obj, tuple) and hasattr(obj, "_fields"):
         data = obj._asdict()
         data["class"] = obj.__class__.__name__
         return data
@@ -117,7 +117,7 @@ def convert_to_base_types(obj: typing.Any) -> _base_types:
         return {convert_to_base_types(key): convert_to_base_types(value) for key, value in obj.items()}
     elif obj is None or type(obj) in (str, int, float, bool):
         return obj
-    # unwrap simple types to their base, such as StrEnum
+
     elif isinstance(obj, str):
         return str(obj)
     elif isinstance(obj, int):
@@ -140,7 +140,7 @@ def encode(obj: typing.Any) -> str:
 
 
 def get_any_version(data: dict) -> Version:
-    data = {key.lower(): value for key, value in data.items()}  # .NET version classes have capitalized keys
+    data = {key.lower(): value for key, value in data.items()}
     return Version(int(data["major"]), int(data["minor"]), int(data["build"]))
 
 
@@ -201,7 +201,7 @@ class HandlerMeta(type):
         def __init__(self, *args, **kwargs):
             if orig_init:
                 orig_init(self, *args, **kwargs)
-            # turn functions into bound methods
+
             self.handlers = {name: method.__get__(self, type(self)) for name, method in
                              handlers.items()}
 
@@ -224,7 +224,7 @@ class JSONTypes(str, enum.Enum):
 
 class JSONtoTextParser(metaclass=HandlerMeta):
     color_codes = {
-        # not exact color names, close enough but decent looking
+
         "black": "000000",
         "red": "EE0000",
         "green": "00FF7F",
@@ -264,7 +264,7 @@ class JSONtoTextParser(metaclass=HandlerMeta):
         node["text"] = self.ctx.player_names[player]
         return self._handle_color(node)
 
-    # for other teams, spectators etc.? Only useful if player isn't in the clientside mapping
+
     def _handle_player_name(self, node: JSONMessagePart):
         node["color"] = 'yellow'
         return self._handle_color(node)
@@ -273,11 +273,11 @@ class JSONtoTextParser(metaclass=HandlerMeta):
         flags = node.get("flags", 0)
         if flags == 0:
             node["color"] = 'cyan'
-        elif flags & 0b001:  # advancement
+        elif flags & 0b001:
             node["color"] = 'plum'
-        elif flags & 0b010:  # useful
+        elif flags & 0b010:
             node["color"] = 'slateblue'
-        elif flags & 0b100:  # trap
+        elif flags & 0b100:
             node["color"] = 'salmon'
         else:
             node["color"] = 'cyan'
@@ -314,7 +314,7 @@ class RawJSONtoTextParser(JSONtoTextParser):
 color_codes = {'reset': 0, 'bold': 1, 'underline': 4, 'black': 30, 'red': 31, 'green': 32, 'yellow': 33, 'blue': 34,
                'magenta': 35, 'cyan': 36, 'white': 37, 'black_bg': 40, 'red_bg': 41, 'green_bg': 42, 'yellow_bg': 43,
                'blue_bg': 44, 'magenta_bg': 45, 'cyan_bg': 46, 'white_bg': 47,
-               'plum': 35, 'slateblue': 34, 'salmon': 31,}  # convert ui colors to terminal colors
+               'plum': 35, 'slateblue': 34, 'salmon': 31,}
 
 
 def color_code(*args):
@@ -447,7 +447,7 @@ class _LocationStore(dict, typing.MutableMapping[int, typing.Dict[int, typing.Tu
                     ) -> typing.List[int]:
         checked = state[team, slot]
         if not checked:
-            # This optimizes the case where everyone connects to a fresh game at the same time.
+
             if slot not in self:
                 raise KeyError(slot)
             return []
@@ -459,7 +459,7 @@ class _LocationStore(dict, typing.MutableMapping[int, typing.Dict[int, typing.Tu
                     ) -> typing.List[int]:
         checked = state[team, slot]
         if not checked:
-            # This optimizes the case where everyone connects to a fresh game at the same time.
+
             return list(self[slot])
         return [location_id for
                 location_id in self[slot] if
@@ -510,7 +510,7 @@ class MultiData(typing.TypedDict):
     race_mode: int
 
 
-if typing.TYPE_CHECKING:  # type-check with pure python implementation until we have a typing stub
+if typing.TYPE_CHECKING:
     LocationStore = _LocationStore
 else:
     try:

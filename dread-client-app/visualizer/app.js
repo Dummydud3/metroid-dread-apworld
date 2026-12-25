@@ -750,7 +750,7 @@
     try {
       els.pane.releasePointerCapture(ev.pointerId);
     } catch (_) {
-      /* Leave the previous value if this update fails. */
+
     }
   }
 

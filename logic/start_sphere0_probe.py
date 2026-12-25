@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-# Keep the script folder's Options.py from hiding AP's core Options.py.
+
 _WORLD_DIR = Path(__file__).resolve().parents[1]
 _AP_CORE = _WORLD_DIR / "ap_core"
 
@@ -47,7 +47,7 @@ def _bootstrap_import_path() -> Path:
     if core_s:
         sys.path.insert(0, core_s)
 
-    # Find the AP root above worlds/metroid_bread for optional tools.
+
     root = _WORLD_DIR.parents[2]
     root_s = str(root)
     if root_s not in sys.path:
@@ -83,20 +83,6 @@ TRICK_KEYS = (
     "stand_on_frozen_enemy",
     "cross_bomb_skip",
     "ledge_warp",
-)
-
-_BOSS_EMMI_LOCATION_SUBSTR = (
-    "Corpius Arena",
-    "Kraid Arena",
-    "Drogyga Arena",
-    "Escue Arena",
-    "Golzuna Arena",
-    "Central Unit Access",
-    "Purple EMMI Arena",
-    "Orange EMMI Introduction",
-    "Yellow EMMI Introduction",
-    "Proto EMMI Introduction",
-    "Above Z-57 Fight - Pickup (Z-57)",
 )
 
 _OPTION_DEFAULTS: Dict[str, int] = {
@@ -173,14 +159,15 @@ class StubWorld:
         with contextlib.redirect_stdout(io.StringIO()):
             self.logic = DreadLogic(self)
 
+    def _planned_item_counts(self):
+        from worlds.metroid_bread.logic.item_pool import planned_item_counts
+        return planned_item_counts(self.options)
+
     def active_location_names(self) -> List[str]:
         names = list(self._location_table.keys())
         if not self.options.include_boss_pickups:
-            names = [
-                n
-                for n in names
-                if not any(s in n for s in _BOSS_EMMI_LOCATION_SUBSTR)
-            ]
+            from worlds.metroid_bread.logic.pickup_metadata import pickup_kind
+            names = [n for n in names if pickup_kind(self.logic, n) is None]
         return names
 
 
@@ -201,6 +188,7 @@ def _as_int(raw: Any, default: int = 0) -> int:
         "true": 1,
         "randomized": 1,
         "individual_doors": 1,
+        "door_types": 2,
         "beginner": 1,
         "intermediate": 2,
         "advanced": 3,
@@ -218,7 +206,7 @@ def _as_int(raw: Any, default: int = 0) -> int:
 def build_option_values(req: Dict[str, Any]) -> Dict[str, int]:
     values = dict(_OPTION_DEFAULTS)
     for key in TRICK_KEYS:
-        # Default to Beginner Combat and disable other tricks.
+
         values[key] = 1 if key == "combat_tricks" else 0
     tricks = req.get("tricks") or {}
     if isinstance(tricks, dict):
@@ -259,7 +247,7 @@ def build_option_values(req: Dict[str, Any]) -> Dict[str, int]:
                 values[key] = 1 if raw else 0
             else:
                 values[key] = _as_int(raw, values.get(key, 0))
-    # Read the Metroid Bread block from a full YAML file.
+
     nested = req.get("Metroid Bread") or req.get("options") or {}
     if isinstance(nested, dict):
         for key, raw in nested.items():
@@ -275,9 +263,9 @@ def _ensure_metroid_bread_importable() -> None:
     """Register stub worlds / worlds.metroid_bread packages so we can import StartKit"""
     import types
 
-    # Put ap_core first again if the script folder was re-added.
+
     _bootstrap_import_path()
-    # Remove a partly loaded world Options.py before loading core classes.
+
     opt = sys.modules.get("Options")
     if opt is not None:
         opt_file = str(getattr(opt, "__file__", "") or "").replace("\\", "/")
@@ -318,10 +306,10 @@ def _as_option_set(raw: Any, default: Any) -> set:
         return set(default)
     if isinstance(raw, dict):
         out = {str(k) for k, v in raw.items() if v}
-        return out or set(default)
+        return out
     if isinstance(raw, (list, tuple, set, frozenset)):
         out = {str(x) for x in raw if str(x).strip()}
-        return out or set(default)
+        return out
     text = str(raw).strip()
     if not text:
         return set(default)
@@ -330,7 +318,7 @@ def _as_option_set(raw: Any, default: Any) -> set:
             parsed = json.loads(text)
             if isinstance(parsed, list):
                 out = {str(x) for x in parsed if str(x).strip()}
-                return out or set(default)
+                return out
         except json.JSONDecodeError:
             pass
     return {s.strip() for s in text.split(",") if s.strip()} or set(default)
@@ -349,17 +337,7 @@ def parse_accessibility(req: Dict[str, Any]) -> str:
 
 
 def probe_full_inventory_counts(world: StubWorld) -> Dict[str, int]:
-    _ensure_metroid_bread_importable()
-    from worlds.metroid_bread.Items import item_table
-
-    counts = {
-        name: 12
-        for name, data in item_table.items()
-        if getattr(data, "id", None) is not None
-    }
-    counts["Energy Tank"] = int(world.options.energy_tanks)
-    counts["Energy Part"] = int(world.options.energy_parts)
-    return counts
+    return world._planned_item_counts()
 
 
 def probe_uncleared_names(world: StubWorld) -> List[str]:
@@ -446,48 +424,20 @@ def apply_door_lock_shuffle(
     change_doors_to: Any,
     start_counts: Optional[Dict[str, int]] = None,
 ) -> Dict[str, Any]:
-    """Apply Individual Doors *pre-fill* (gen-equivalent early graph)."""
+    """Apply the selected pre-fill door mode to the preview graph."""
     _ensure_metroid_bread_importable()
-    from worlds.metroid_bread.logic import DoorRando, DoorRandoAssigner
-
-    if int(getattr(world.options, "door_lock_rando").value) != 1:
-        return {
-            "applied": False,
-            "unlocked": 0,
-            "assist": 0,
-            "reroute": 0,
-            "protected": 0,
-        }
-
-    change_from = _as_option_set(doors_to_change, DoorRando.DEFAULT_DOORS_TO_CHANGE)
-    change_to = _as_option_set(change_doors_to, DoorRando.DEFAULT_CHANGE_DOORS_TO)
-    active = set(world.active_location_names()) if hasattr(world, "active_location_names") else None
-    result = DoorRandoAssigner.pre_fill_roll(
-        world.logic,
-        world.random,
-        doors_to_change=change_from,
-        change_doors_to=change_to,
-        start_counts=start_counts,
-        active=active,
-    )
-    if not result.assignments:
-        return {
-            "applied": False,
-            "unlocked": 0,
-            "assist": 0,
-            "reroute": 0,
-            "protected": len(result.protected_keys),
-        }
-
-    DoorRando.apply_assignments(world.logic.parser, result.assignments)
+    from worlds.metroid_bread.logic import DoorRando
+    if not (world.options.door_lock_rando.value or world.options.randovania_door_rando.value):
+        return {"applied": False, "unlocked": 0}
+    assignments = DoorRando.roll_assignments(
+        world.logic, world.random,
+        mode=world.options.door_lock_rando.value or 1,
+        doors_to_change=_as_option_set(doors_to_change, DoorRando.DEFAULT_DOORS_TO_CHANGE),
+        change_doors_to=_as_option_set(change_doors_to, DoorRando.DEFAULT_CHANGE_DOORS_TO),
+        start_counts=start_counts)
+    DoorRando.apply_assignments(world.logic.parser, assignments)
     world.logic.rebuild_graph()
-    return {
-        "applied": True,
-        "unlocked": len(result.assignments),
-        "assist": len(result.fill_assist_keys),
-        "reroute": len(result.reroute_keys),
-        "protected": len(result.protected_keys),
-    }
+    return {"applied": bool(assignments), "unlocked": 0, "assigned": len(assignments)}
 
 
 def apply_transport_shuffle(world, *, attempts: int = 40) -> Dict[str, Any]:
@@ -555,10 +505,10 @@ def evaluate_probe(req: Dict[str, Any]) -> Dict[str, Any]:
     seed = _as_int(req.get("seed"), 0)
     budget = max(0, min(StartKit.MAX_START_KIT, values.get("starting_kit_items", 0)))
     start_key = str(req.get("starting_location") or "default").strip()
-    doors_on = values.get("door_lock_rando", 0) == 1
+    doors_on = bool(values.get("door_lock_rando", 0))
     rdv_doors_on = values.get("randovania_door_rando", 0) == 1
     transports_on = values.get("transport_rando", 0) == 1
-    # Test both starting door unlocks and shuffled transport links.
+
     doors_unvalidated = False
 
     world = StubWorld(values, seed=seed)
@@ -577,66 +527,20 @@ def evaluate_probe(req: Dict[str, Any]) -> Dict[str, Any]:
     transport_meta: Dict[str, Any] = {"applied": False, "pairs": 0}
     graph_notes: List[str] = []
 
-    if rdv_doors_on:
-        from worlds.metroid_bread.logic import RdvDoorRando
-
-        change_from = req.get("doors_to_change") or []
-        pre = RdvDoorRando.pre_fill(
-            world.logic,
-            doors_to_change=change_from,
-        )
-        door_meta = {
-            "applied": bool(pre.pairs),
-            "unlocked": len(pre.unlock_nodes),
-            "assist": 0,
-            "reroute": 0,
-            "pairs": len(pre.pairs),
-        }
-        if door_meta["applied"]:
-            graph_notes.append(
-                f"Randovania door pre-fill: opened {door_meta['unlocked']} "
-                f"dock node(s) across {door_meta['pairs']} connection(s) "
-                f"(locks are chosen after items are placed)."
-            )
-        else:
-            graph_notes.append(
-                "Randovania door rando is on but no docks were eligible."
-            )
-    elif doors_on:
-        # Protect start doors, open placement-help doors, and open about 85% of reroutes.
-        frontier_kit = StartKit.build_start_kit(world, max_kit=budget)
-        door_meta = apply_door_lock_shuffle(
-            world,
-            doors_to_change=req.get("doors_to_change"),
-            change_doors_to=req.get("change_doors_to"),
-            start_counts=StartKit.kit_counts(frontier_kit),
-        )
-        if door_meta.get("applied"):
-            graph_notes.append(
-                f"Door lock pre-fill: assist={door_meta.get('assist', 0)} "
-                f"reroute={door_meta.get('reroute', 0)} "
-                f"(unlocked {door_meta['unlocked']} dock(s), seed={seed})."
-            )
-        else:
-            graph_notes.append(
-                "Door lock rando is on but no docks were unlocked "
-                "(empty eligible set or all protected)."
-            )
-
     if transports_on:
         transport_meta = apply_transport_shuffle(world)
-        if transport_meta.get("applied"):
-            graph_notes.append(
-                f"Transport shuffle applied ({transport_meta['pairs']} pairs, seed={seed})."
-            )
-        else:
-            graph_notes.append(
-                "Transport rando is on but no connected shuffle was found; "
-                "using vanilla elevators (Teleporters enabled)."
-            )
-
-    if access == "full" and probe_has_uncleared_logic(world):
-        conflicts = list(conflicts) + [accessibility_full_conflict(world)]
+        graph_notes.append(f"Transport preview: {transport_meta['pairs']} pairs (sample layout).")
+    if doors_on or rdv_doors_on:
+        frontier_kit = StartKit.build_start_kit(world, max_kit=budget)
+        door_meta = apply_door_lock_shuffle(
+            world, doors_to_change=req.get("doors_to_change"),
+            change_doors_to=req.get("change_doors_to"),
+            start_counts=StartKit.kit_counts(frontier_kit))
+        graph_notes.append(f"Pre-fill door preview: {door_meta.get('assigned', 0)} physical doors. "
+                           "Generation validates the complete layout; this preview is advisory.")
+    if access != "minimal" and probe_has_uncleared_logic(world):
+        graph_notes.append("Unreachable checks are excluded by the default location policy; "
+                           "the generated slot lists the exact exclusions.")
 
     graph_note = (" " + " ".join(graph_notes)) if graph_notes else ""
 
@@ -781,7 +685,8 @@ def evaluate_probe(req: Dict[str, Any]) -> Dict[str, Any]:
                 "trick_alt": trick_alt,
                 "doors_unvalidated": doors_unvalidated,
                 "door_shuffle": {
-                    "enabled": doors_on,
+                    "enabled": doors_on or rdv_doors_on,
+                    "assigned": int(door_meta.get("assigned") or 0),
                     "applied": bool(door_meta.get("applied")),
                     "unlocked": int(door_meta.get("unlocked") or 0),
                     "assist": int(door_meta.get("assist") or 0),
@@ -838,7 +743,8 @@ def evaluate_probe(req: Dict[str, Any]) -> Dict[str, Any]:
             "trick_alt": trick_alt,
             "doors_unvalidated": doors_unvalidated,
             "door_shuffle": {
-                "enabled": doors_on,
+                "enabled": doors_on or rdv_doors_on,
+                "assigned": int(door_meta.get("assigned") or 0),
                 "applied": bool(door_meta.get("applied")),
                 "unlocked": int(door_meta.get("unlocked") or 0),
                 "assist": int(door_meta.get("assist") or 0),
@@ -905,7 +811,7 @@ def main() -> int:
             "fix": "Update the Metroid Bread Hub package and retry.",
             "fix_alt": "",
         }
-    # Print ASCII JSON so Windows console encoding cannot break the output.
+
     json.dump(result, sys.stdout, ensure_ascii=True)
     print()
     return 0 if result.get("ok", True) or result.get("severity") else 1

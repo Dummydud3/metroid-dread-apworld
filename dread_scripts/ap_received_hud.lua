@@ -1,5 +1,5 @@
--- Show received items on the room-name bar at the bottom right.
--- Align text to the right so long item names stay on screen.
+
+
 ApReceivedHud = ApReceivedHud or {
   _wrapped = false,
 }
@@ -35,7 +35,7 @@ function ApReceivedHud.Init()
     SizeY = 0.06,
     FlipX = true,
   })
-  -- Mirror the room-name bar's corner for the right side.
+
   container:AddSprite("Frame_top", "HUD_TILESET/FRAME_TOP", {
     X = WIDTH - 0.05,
     Y = -0.0005,
@@ -78,8 +78,8 @@ function ApReceivedHud.Fade(fade_val, fade_time)
   })
 end
 
--- Show the message, then let it fade before writing the next one.
--- Use one message on the bar at a time.
+
+
 local HOLD_SECONDS = 5.0
 local FADE_OUT_SECONDS = 0.35
 local GAP_AFTER_FADE = 0.2
@@ -134,7 +134,7 @@ function ApReceivedHud.PresentNext()
   ApReceivedHud.Show(text)
   clear_sf(ApReceivedHud._holdId)
   ApReceivedHud._holdId = Game.AddGUISF(HOLD_SECONDS, "ApReceivedHud.BeginGap", "")
-  -- Let the normal popup timer remove the message after five seconds.
+
   if ApReceivedHud._prev_show then
     ApReceivedHud._prev_show(text, HOLD_SECONDS)
   elseif Scenario then
@@ -156,7 +156,7 @@ function ApReceivedHud.Install()
   if not Scenario then
     return
   end
-  -- Save the original functions once so reloading cannot wrap our own code.
+
   if not ApReceivedHud._wrapped and not ApReceivedHud._prev_show then
     ApReceivedHud._wrapped = true
     ApReceivedHud._prev_show = Scenario.ShowAsyncPopup
@@ -181,8 +181,8 @@ function ApReceivedHud.Install()
   if prev_load then
     function Scenario.OnLoadScenarioFinished(...)
       prev_load(...)
-      -- Create the HUD only after the scenario GUI is ready.
-      -- Doing this during script loading crashes the game even inside pcall.
+
+
       ApReceivedHud.Init()
     end
   end

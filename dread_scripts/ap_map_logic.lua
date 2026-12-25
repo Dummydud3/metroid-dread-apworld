@@ -7,7 +7,7 @@ local TIPS = {
   ROOT .. ".Content.Navigation.ListComposition.Menucontrols-Recenter",
   ROOT .. ".Content.Navigation.ListComposition.Menucontrols-FastMode",
 }
--- Keep the map layout and right-side hints; change only the four tip strings.
+
 local SHOW = {
   ROOT .. ".Content.Navigation",
   ROOT .. ".Content.Navigation.ListComposition",
@@ -27,7 +27,6 @@ local VANILLA = {
   { ROOT .. ".Content.Navigation.Navigation-Label", "MAP CONTROLS" },
   { ROOT .. ".Content.Navigation.Navigation-Label_Close", "MAP CONTROLS" },
   { ROOT .. ".Content.GlobalMap.GlobalMap-Label", "GLOBAL MAP" },
-  { ROOT .. ".CLabelHighlightIcons", "HIGHLIGHT ICONS" },
   { ROOT .. ".CLabelAInput", "PLACE MARKER" },
 }
 
@@ -80,7 +79,7 @@ local function read_view()
       end
     end
   end
-  -- Use Samus's position until the map cursor is ready.
+
   return player_xy()
 end
 
@@ -99,10 +98,10 @@ local function show_obj(path)
 end
 
 local function tip_scale(text)
-  -- Shrink lines longer than the usual 21-character label width.
-  -- Keep the text inside the tip box.
+
+
   local n = #(text or "")
-  -- SetProperties ignores scale 1, so use a value just below it.
+
   if n <= 21 then return 0.999 end
   local scale = 21 / n
   if scale < 0.65 then scale = 0.65 end
@@ -115,7 +114,7 @@ local function set_text(path, text, scale)
   text = text or ""
   if scale == nil or scale == 1 then scale = 0.999 end
   ApMapLogic._last = ApMapLogic._last or {}
-  -- Hide and show the label to refresh its text.
+
   if ApMapLogic._last[path] ~= text then
     pcall(GUI.SetProperties, obj, { Visible = false })
     if GUI.SetLabelText then pcall(GUI.SetLabelText, obj, text) end

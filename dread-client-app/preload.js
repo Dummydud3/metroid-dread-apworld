@@ -5,7 +5,7 @@ contextBridge.exposeInMainWorld("dreadHub", {
   getConfig: () => ipcRenderer.invoke("get-config"),
   saveConfig: (partial) => ipcRenderer.invoke("save-config", partial),
   openLogsFolder: () => ipcRenderer.invoke("open-logs-folder"),
-  /* Save renderer log lines to metroid_bread_hub.log. */
+
   appendHubLog: (text) => ipcRenderer.invoke("append-hub-log", text),
   checkApworldUpdate: () => ipcRenderer.invoke("check-apworld-update"),
   installApworldUpdate: (opts) =>
@@ -55,7 +55,7 @@ contextBridge.exposeInMainWorld("dreadHub", {
   },
 });
 
-// Keep the old name for older tracker code.
+
 contextBridge.exposeInMainWorld("dreadClient", {
   getConfig: () => ipcRenderer.invoke("get-config"),
   openTracker: () => ipcRenderer.invoke("open-tracker"),

@@ -10,7 +10,7 @@ from .Items import ItemData
 
 
 
-# Map RDV event names to AP event items.
+
 
 EVENT_RESOURCE_TO_ITEM: Dict[str, str] = {
 
@@ -386,7 +386,7 @@ EVENT_RESOURCE_TO_ITEM: Dict[str, str] = {
 
 
 
-# Event items have no network ID.
+
 
 event_item_table: Dict[str, ItemData] = {
 
@@ -766,7 +766,7 @@ class EventLocationData(NamedTuple):
 
     name: str
 
-    region: str  # Use GameRegion/Area as the region key.
+    region: str
 
     game_region: str
 
@@ -1250,7 +1250,7 @@ event_locations: List[EventLocationData] = [
 
 
 
-# Map a region, area, and node to an event location.
+
 
 EVENT_NODE_TO_LOCATION: Dict[Tuple[str, str, str], str] = {
 

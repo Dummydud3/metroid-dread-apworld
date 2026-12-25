@@ -8,7 +8,7 @@ import sys
 
 
 
-# Require Python 3.
+
 
 if sys.version_info < (3, 10):
 
@@ -44,7 +44,7 @@ from typing import Dict, Any, Optional
 
 
 
-# Add the parent folder for imports.
+
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
@@ -66,17 +66,17 @@ def find_python_311() -> Optional[str]:
 
     """Find Python 3.11+ executable for running Generate.py"""
 
-    # Try Python commands in this order.
+
 
     candidates = []
 
     
 
-    # On Windows, try the launcher with specific versions.
+
 
     if sys.platform == "win32":
 
-        for minor in range(13, 10, -1):  # Try Python 3.13, then 3.12, then 3.11.
+        for minor in range(13, 10, -1):
 
             candidates.append(["py", f"-3.{minor}"])
 
@@ -84,7 +84,7 @@ def find_python_311() -> Optional[str]:
 
     
 
-    # Try commands naming a specific Python version.
+
 
     for minor in range(13, 10, -1):
 
@@ -92,7 +92,7 @@ def find_python_311() -> Optional[str]:
 
     
 
-    # Try general Python commands.
+
 
     candidates.append(["python3"])
 
@@ -100,7 +100,7 @@ def find_python_311() -> Optional[str]:
 
     
 
-    # Check each Python command.
+
 
     for cmd_list in candidates:
 
@@ -124,7 +124,7 @@ def find_python_311() -> Optional[str]:
 
                 version_str = result.stdout or result.stderr
 
-                # Read the version from output such as Python 3.11.9.
+
 
                 if "Python 3." in version_str:
 
@@ -136,7 +136,7 @@ def find_python_311() -> Optional[str]:
 
                     if minor >= 11:
 
-                        # Return the working command and arguments.
+
 
                         return cmd_list
 
@@ -164,7 +164,7 @@ class DreadSeedManager(tk.Tk):
 
         
 
-        # Find Python 3.11 or newer for Generate.py.
+
 
         self.python_311_cmd = find_python_311()
 
@@ -186,7 +186,7 @@ class DreadSeedManager(tk.Tk):
 
             )
 
-            self.python_311_cmd = [sys.executable]  # Use the fallback command.
+            self.python_311_cmd = [sys.executable]
 
         
 
@@ -198,19 +198,19 @@ class DreadSeedManager(tk.Tk):
 
         
 
-        # Find the Archipelago root folder.
+
 
         self.ap_root = Path(__file__).resolve().parents[4]
 
         
 
-        # Store settings here.
+
 
         self.settings = self.load_default_config()
 
         
 
-        # Build the window.
+
 
         self.create_menu()
 
@@ -218,7 +218,7 @@ class DreadSeedManager(tk.Tk):
 
         
 
-        # Add the status bar.
+
 
         python_version_info = " ".join(self.python_311_cmd) if len(self.python_311_cmd) > 1 else self.python_311_cmd[0]
 
@@ -240,7 +240,7 @@ class DreadSeedManager(tk.Tk):
 
         
 
-        # Add the File menu.
+
 
         file_menu = tk.Menu(menubar, tearoff=0)
 
@@ -256,7 +256,7 @@ class DreadSeedManager(tk.Tk):
 
         
 
-        # Add the Help menu.
+
 
         help_menu = tk.Menu(menubar, tearoff=0)
 
@@ -278,7 +278,7 @@ class DreadSeedManager(tk.Tk):
 
         
 
-        # Build the Basic Settings tab.
+
 
         self.basic_tab = ttk.Frame(notebook)
 
@@ -288,7 +288,7 @@ class DreadSeedManager(tk.Tk):
 
         
 
-        # Build the Tricks tab.
+
 
         self.tricks_tab = ttk.Frame(notebook)
 
@@ -298,7 +298,7 @@ class DreadSeedManager(tk.Tk):
 
         
 
-        # Build the Item Pool tab.
+
 
         self.items_tab = ttk.Frame(notebook)
 
@@ -308,7 +308,7 @@ class DreadSeedManager(tk.Tk):
 
         
 
-        # Build the Generate and Export tab.
+
 
         self.generate_tab = ttk.Frame(notebook)
 
@@ -328,7 +328,7 @@ class DreadSeedManager(tk.Tk):
 
         
 
-        # Enter the player name.
+
 
         row = 0
 
@@ -340,7 +340,7 @@ class DreadSeedManager(tk.Tk):
 
 
 
-        # Choose the game goal.
+
 
         row += 1
 
@@ -360,7 +360,7 @@ class DreadSeedManager(tk.Tk):
 
 
 
-        # Set required DNA for Raven Beak; zero disables the DNA requirement.
+
 
         row += 1
 
@@ -410,7 +410,7 @@ class DreadSeedManager(tk.Tk):
 
         door_combo = ttk.Combobox(frame, textvariable=self.door_lock_var, width=27, state="readonly")
 
-        door_combo["values"] = ("vanilla", "individual_doors")
+        door_combo["values"] = ("vanilla", "individual_doors", "door_types")
 
         door_combo.grid(row=row, column=1, sticky=tk.W, pady=5)
 
@@ -434,7 +434,7 @@ class DreadSeedManager(tk.Tk):
 
 
 
-        # Add progressive item settings.
+
 
         row += 1
 
@@ -480,7 +480,7 @@ class DreadSeedManager(tk.Tk):
 
         
 
-        # Add logic settings.
+
 
         row += 1
 
@@ -578,15 +578,15 @@ class DreadSeedManager(tk.Tk):
 
         
 
-        # Add trick settings.
+
 
         self.trick_vars = {}
 
         
 
-        # Use RDV's labels and supported trick levels.
 
-        # Always include Disabled; use a checkbox for Reverse Grapple Block.
+
+
 
         tricks = [
 
@@ -668,7 +668,7 @@ class DreadSeedManager(tk.Tk):
 
         
 
-        # Reverse Grapple Block is on/off, not a difficulty choice.
+
 
         self.reverse_grapple_var = tk.BooleanVar(value=self.settings.get("Metroid Bread", {}).get("reverse_grapple_block", False))
 
@@ -716,7 +716,7 @@ class DreadSeedManager(tk.Tk):
 
         
 
-        # Enabled Reverse Grapple Block means Beginner in RDV.
+
 
         ttk.Label(scrollable_frame, text="Toggle", font=("", 10, "bold")).grid(row=row, column=0, columnspan=3, sticky=tk.W, pady=(10, 5))
 
@@ -778,7 +778,7 @@ class DreadSeedManager(tk.Tk):
 
         
 
-        # Add help text.
+
 
         row += 1
 
@@ -824,7 +824,7 @@ appear in your seed. Lower values = harder game."""
 
         
 
-        # Choose the output folder.
+
 
         row = 0
 
@@ -848,7 +848,7 @@ appear in your seed. Lower values = harder game."""
 
         
 
-        # Add action buttons.
+
 
         row += 1
 
@@ -872,7 +872,7 @@ appear in your seed. Lower values = harder game."""
 
         
 
-        # Add the generation log.
+
 
         row += 1
 
@@ -1000,7 +1000,7 @@ appear in your seed. Lower values = harder game."""
 
         
 
-        # Add progressive item settings.
+
 
         for key, var in self.progressive_vars.items():
 
@@ -1008,7 +1008,7 @@ appear in your seed. Lower values = harder game."""
 
         
 
-        # Add item pool settings.
+
 
         for key, var in self.item_vars.items():
 
@@ -1016,7 +1016,7 @@ appear in your seed. Lower values = harder game."""
 
         
 
-        # Add trick settings.
+
 
         for key, var in self.trick_vars.items():
 
@@ -1084,7 +1084,7 @@ appear in your seed. Lower values = harder game."""
 
         """Load configuration into UI elements"""
 
-        # Show the loaded settings in every field.
+
 
         self.player_name_var.set(self.settings.get("name", "Player1"))
 
@@ -1110,7 +1110,7 @@ appear in your seed. Lower values = harder game."""
 
         
 
-        # Update progressive item settings.
+
 
         for key, var in self.progressive_vars.items():
 
@@ -1118,7 +1118,7 @@ appear in your seed. Lower values = harder game."""
 
         
 
-        # Update item pool settings.
+
 
         for key, var in self.item_vars.items():
 
@@ -1128,7 +1128,7 @@ appear in your seed. Lower values = harder game."""
 
         
 
-        # Update trick settings.
+
 
         for key, var in self.trick_vars.items():
 
@@ -1234,7 +1234,7 @@ appear in your seed. Lower values = harder game."""
 
         """Generate Archipelago seed"""
 
-        # Use a new folder so old seed zip files cannot interfere.
+
 
         timestamp = int(time.time())
 
@@ -1272,7 +1272,7 @@ appear in your seed. Lower values = harder game."""
 
             
 
-            # Run Generate.py.
+
 
             self.log_message("\n" + "="*50)
 
@@ -1348,7 +1348,7 @@ appear in your seed. Lower values = harder game."""
 
             
 
-            # Use a background thread so the window stays usable.
+
 
             thread = threading.Thread(target=run_generation, daemon=True)
 
@@ -1366,7 +1366,7 @@ appear in your seed. Lower values = harder game."""
 
         """Generate seed and export .rdvgame"""
 
-        # Use a new folder so old seed zip files cannot interfere.
+
 
         timestamp = int(time.time())
 
@@ -1404,7 +1404,7 @@ appear in your seed. Lower values = harder game."""
 
             
 
-            # Generate the seed, then export its rdvgame file.
+
 
             self.log_message("\n" + "="*50)
 
@@ -1418,7 +1418,7 @@ appear in your seed. Lower values = harder game."""
 
                 try:
 
-                    # Generate the seed first.
+
 
                     generate_script = self.ap_root / "Generate.py"
 
@@ -1478,7 +1478,7 @@ appear in your seed. Lower values = harder game."""
 
                     
 
-                    # Export the rdvgame file next.
+
 
                     self.log_message("\n" + "="*50)
 
@@ -1488,11 +1488,11 @@ appear in your seed. Lower values = harder game."""
 
                     
 
-                    # Find the generated files.
 
-                    # Generate.py writes directly to generated_dir.
 
-                    # Look for the AP seed zip.
+
+
+
 
                     if not generated_dir.exists():
 
@@ -1504,7 +1504,7 @@ appear in your seed. Lower values = harder game."""
 
                     
 
-                    # List files in the output folder.
+
 
                     all_files = list(generated_dir.iterdir())
 
@@ -1512,7 +1512,7 @@ appear in your seed. Lower values = harder game."""
 
                     
 
-                    # Try the AP seed subfolder, then the output folder itself.
+
 
                     seed_folders = [f for f in all_files if f.is_dir() and f.name.startswith("AP_")]
 
@@ -1520,7 +1520,7 @@ appear in your seed. Lower values = harder game."""
 
                     if seed_folders:
 
-                        # Use the AP subfolder if it exists.
+
 
                         seed_folder = seed_folders[0]
 
@@ -1528,7 +1528,7 @@ appear in your seed. Lower values = harder game."""
 
                     else:
 
-                        # Use the output folder for a single-player seed.
+
 
                         seed_folder = generated_dir
 
@@ -1536,7 +1536,7 @@ appear in your seed. Lower values = harder game."""
 
                     
 
-                    # Export with the current Python; this step does not require 3.11.
+
 
                     rdvgame_script = self.ap_root / "worlds" / "metroid_bread" / "patcher/rdvgame_export.py"
 
@@ -1616,7 +1616,7 @@ appear in your seed. Lower values = harder game."""
 
             
 
-            # Use a background thread so the window stays usable.
+
 
             thread = threading.Thread(target=run_full_generation, daemon=True)
 
@@ -1696,13 +1696,13 @@ def main():
 
     """Main entry point"""
 
-    # The module already checked the Python version.
+
 
     
 
     try:
 
-        # Check the required packages.
+
 
         import yaml
 

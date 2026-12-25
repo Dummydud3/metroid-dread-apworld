@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import dread_paths
 dread_paths.ensure_import_paths()
 
-# WORLD_DIR holds world files; AP_ROOT holds Archipelago.
+
 ROOT = dread_paths.WORLD_DIR
 AP_ROOT = dread_paths.AP_ROOT
 DEFAULT_CONFIG = ROOT / "dread_direct_patch_config.json"
@@ -28,10 +28,10 @@ DREAD_TITLE_ID = "010093801237c000"
 DEFAULT_RYUJINX_MOD = Path(
     os.path.expandvars(rf"%APPDATA%\Ryujinx\mods\contents\{DREAD_TITLE_ID}")
 )
-# Use the Atmosphere folder on the SD card as the output root.
+
 DEFAULT_ATMOSPHERE_ROOT = Path("")
 DEFAULT_BASE_ROM = Path(r"C:\Users\dummy\Downloads\md rando")
-# Use the exlaunch build's OUT folder.
+
 DEFAULT_CUSTOM_EXLAUNCH_DEPLOY = Path(
     r"C:\Users\dummy\Downloads\open-dread-rando-exlaunch"
     r"\src\open_dread_rando_exlaunch\deploy"
@@ -60,16 +60,16 @@ def load_config() -> Dict[str, Any]:
         "player_name": "DreadPlayer",
         "clean_output": False,
         "freesink": False,
-        # Prefer the deployment folder included with the world.
+
         "custom_exlaunch_deploy": str(dread_paths.BUNDLED_EXLAUNCH_DEPLOY).replace("\\", "/"),
-        # Leave offline dim-map painting off; paint the live map in game.
+
         "reveal_minimap_save": False,
     }
     cfg.update(dread_paths.load_patch_config(ROOT))
     cfg["mod_compatibility"] = normalize_mod_compatibility(
         cfg.get("mod_compatibility")
     )
-    # Update the saved platform paths when output_path changes.
+
     compat = cfg["mod_compatibility"]
     out = str(cfg.get("output_path") or "").strip()
     if compat == "atmosphere":
@@ -133,7 +133,7 @@ def clean_mod_output(output: Path, compatibility: str) -> None:
         log(f"[INFO] Cleaning Ryujinx mod path: {dread}")
         shutil.rmtree(dread, ignore_errors=True)
         return
-    # Accept the older flat folder layout.
+
     for name in ("romfs", "exefs"):
         path = output / name
         if path.exists():
@@ -159,7 +159,7 @@ def _load_reveal_minimap_save_module():
     if spec is None or spec.loader is None:
         raise ImportError(f"could not load {path}")
     mod = importlib.util.module_from_spec(spec)
-    # Register the module before loading it so dataclasses work.
+
     sys.modules[name] = mod
     spec.loader.exec_module(mod)
     return mod
@@ -177,8 +177,8 @@ def maybe_reveal_minimap_save(*, enabled: bool = False) -> None:
             state="dim",
             keep_visited=True,
             fill_gaps=True,
-            # Add map rows only for scenarios already recorded in the save.
-            full_rows=mod.DEFAULT_FULL_ROWS,  # Map index range: 0 through 299.
+
+            full_rows=mod.DEFAULT_FULL_ROWS,
             scenarios=None,
             create_missing=False,
             also_journal=True,
@@ -304,7 +304,7 @@ def build_patcher_json(
     layout_uuid: Optional[str] = None,
     slot_dir: Optional[Path] = None,
 ) -> dict:
-    # Add the world and AP import paths.
+
     dread_paths.ensure_import_paths()
 
     from worlds.metroid_bread.patcher.ap_to_patcher import create_patcher_json
@@ -328,7 +328,7 @@ def ensure_remote_lua(
 ) -> None:
     """Enable remote Lua and set the Metroid Bread AP title screen string."""
     patcher_data["enable_remote_lua"] = True
-    # Always apply the output layout selected by the Hub or CLI.
+
     compat = normalize_mod_compatibility(
         mod_compatibility
         if mod_compatibility is not None
@@ -389,7 +389,7 @@ def _summarize_jsonschema_error(exc: BaseException) -> str:
     bits = [f"{path_s}: {message}"]
     if validator is not None:
         bits.append(f"(validator={validator!r} value={getattr(exc, 'validator_value', None)!r})")
-    # Check oneOf and anyOf errors for the useful details.
+
     context = getattr(exc, "context", None) or ()
     for i, sub in enumerate(context[:6]):
         sub_path = list(getattr(sub, "absolute_path", []) or [])
@@ -495,7 +495,7 @@ def verify_elevator_brflds(romfs: Path, patcher_json: Path) -> None:
                 f"{scenario}/{actor}: want {want_scen}/{want_spawn} "
                 f"got {got_scen}/{got_spawn}"
             )
-        # Never write empty spawn names.
+
         if not got_scen or not got_spawn:
             mismatches.append(
                 f"{scenario}/{actor}: empty sScenarioName/sTargetSpawnPoint "
@@ -717,7 +717,7 @@ end)
 """.lstrip()
 
 AP_SEED_ID_MARKER = "-- AP_SEED_ID"
-# Fill the seed placeholder when installing the seed-ID script.
+
 AP_SEED_ID_BOOTSTRAP_TEMPLATE = """
 -- AP_SEED_ID
 -- Baked Archipelago seed digits for Hub client mismatch checks (vs RoomInfo.seed_name).
@@ -751,7 +751,7 @@ _AP_ELUN_ARRIVAL_GATE_BLOCK_RE = re.compile(
     re.MULTILINE,
 )
 
-# Move the death-only counter to the DNA row in ODR 2.19 and newer.
+
 _ODR_DEATH_COUNTER_REPOSITION_RE = re.compile(
     r"(?P<indent>[ \t]*)if not showDnaInHud then\n"
     r"[ \t]*-- Need to move the death counter icon and label up to where the DNA would normally be shown\n"
@@ -764,7 +764,7 @@ _ODR_DEATH_COUNTER_REPOSITION_RE = re.compile(
     re.MULTILINE,
 )
 
-# Use the DNA icon and label positions from ODR's HUD script.
+
 _ODR_DNA_ICON_Y = 0.014536125585436821
 _ODR_DNA_LABEL_CENTERY = 0.014536126516759396
 
@@ -844,7 +844,7 @@ def strip_hk_autosave_from_scenario(romfs: Path) -> None:
 
     stripped = _HK_AUTOSAVE_BLOCK_RE.sub("\n", text)
     if stripped == text:
-        # If parsing fails, remove from the marker through Install's ending.
+
         idx = text.find(HK_AUTOSAVE_MARKER)
         if idx < 0:
             idx = text.find("Game.DoFile(\"system/scripts/progress_keeper.lua\")")
@@ -854,7 +854,7 @@ def strip_hk_autosave_from_scenario(romfs: Path) -> None:
             if end_line < 0:
                 end_line = len(text)
             else:
-                # Include the following end statement.
+
                 rest = text[end_line + 1 :]
                 if rest.lstrip().startswith("end"):
                     end_line = end_line + 1 + rest.find("end") + 3
@@ -896,7 +896,7 @@ def fix_death_counter_hud_position(romfs: Path) -> None:
 
     match = _ODR_DEATH_COUNTER_REPOSITION_RE.search(text)
     if not match:
-        # ODR 2.18 and earlier already place the counter correctly.
+
         if "DeathCounter_Icon" in text or "_Y_GetterFunction" in text:
             log(
                 "[WARN] death-counter HUD getter block not found — left scenario.lc unchanged"
@@ -922,6 +922,73 @@ def install_ap_warp_scripts(romfs: Path) -> None:
         raise PatchError(f"missing ApWarp script: {src}")
     _register_system_script_asset(romfs, "ap_warp", src.read_bytes())
     _patch_scenario_for_ap_warp(romfs)
+
+
+_MAP_STATION_SCENARIOS = (
+    "s010_cave", "s020_magma", "s030_baselab", "s040_aqua", "s050_forest", "s070_basesanc",
+)
+_MAP_STATION_ICONS_MARKER = "-- AP_MAP_STATION_ICONS"
+_MAP_STATION_ICONS_END = "-- AP_MAP_STATION_ICONS_END"
+
+
+def _map_station_pickup_actors(romfs: Path, pkg, patcher_json: Path) -> dict[str, list[str]]:
+    from mercury_engine_data_structures.formats.bmmap import Bmmap
+    from mercury_engine_data_structures.game_check import Game
+
+    by_scenario = {}
+    missing = []
+    for scenario in _MAP_STATION_SCENARIOS:
+        asset = f"maps/levels/c10_samus/{scenario}/{scenario}.bmmap"
+        loose = romfs / asset
+        data = loose.read_bytes() if loose.is_file() else pkg.get_asset(asset)
+        if data is None:
+            missing.append(scenario)
+        else:
+            by_scenario[scenario] = set(Bmmap.parse(data, target_game=Game.DREAD).items)
+
+    if missing:
+        from worlds.metroid_bread.tracker.dread_map_icon_labels import map_item_actors
+
+        # Some patch layouts omit unchanged game assets. Apply ODR's actor renames to the stock list.
+        vanilla_items = map_item_actors()
+        fallback = {scenario: set(vanilla_items[scenario]) for scenario in missing}
+        pickups = json.loads(patcher_json.read_text(encoding="utf-8")).get("pickups", [])
+        for pickup in pickups:
+            if pickup.get("pickup_type") != "actor":
+                continue
+            actor = pickup["pickup_actor"]
+            original = (pickup.get("map_icon") or {}).get("original_actor") or actor
+            items = fallback.get(original["scenario"])
+            if items is not None and original["actor"] in items:
+                items.remove(original["actor"])
+                items.add(actor["actor"])
+        by_scenario.update(fallback)
+
+    return {scenario: sorted(items) for scenario, items in by_scenario.items() if items}
+
+
+def install_map_station_icons(romfs: Path, patcher_json: Path) -> None:
+    """Reveal the region's item icons after its vanilla map download."""
+    stem = "ap_map_station_icons"
+    src = dread_paths.dread_scripts_dir() / f"{stem}.lua"
+    existing, pkg = _read_scenario_lc(romfs)
+    actors = _map_station_pickup_actors(romfs, pkg, patcher_json)
+    lines = ["ApMapStationIcons.Install({"]
+    for scenario, names in actors.items():
+        entries = ", ".join(f'"{_escape_lua_string(name)}"' for name in names)
+        lines.append(f'  ["{scenario}"] = {{ {entries} }},')
+    lines.append("})")
+    data = src.read_bytes() + ("\n" + "\n".join(lines) + "\n").encode("utf-8")
+
+    text = _strip_inclusive_markers(
+        existing.decode("utf-8", errors="replace"), _MAP_STATION_ICONS_MARKER, _MAP_STATION_ICONS_END
+    )
+    text = text.rstrip() + (
+        f'\n\n{_MAP_STATION_ICONS_MARKER}\nGame.DoFile("system/scripts/{stem}.lua")\n'
+        f"{_MAP_STATION_ICONS_END}\n"
+    )
+    _write_scenario_lc(romfs, text.encode("utf-8"), pkg)
+    _register_system_script_asset(romfs, stem, data)
 
 
 def install_ap_elun_arrival_gate_scripts(romfs: Path) -> None:
@@ -1046,7 +1113,7 @@ def _patch_init_for_ap_loading_tips(romfs: Path) -> None:
     existing, pkg = _read_init_lc(romfs)
     text = existing.decode("utf-8", errors="replace")
     if AP_LOADING_TIPS_MARKER in text:
-        # Remove everything after the marker instead of guessing nested function ends.
+
         idx = text.find(AP_LOADING_TIPS_MARKER)
         text = text[:idx].rstrip() + "\n"
         log("[OK] removed prior ApLoadingTips bootstrap from init.lc (will re-append)")
@@ -1108,7 +1175,7 @@ _STATION_WARP_LOCALES = (
 )
 STATION_WARP_MSG_KEY = "GUI_AP_STATION_WARP"
 STATION_WARP_MSG_TEXT = "Warp to this station?"
-# U+1800 is the A-button icon used by the Accept label.
+
 STATION_WARP_OK_KEY = "GUI_AP_STATION_OK"
 STATION_WARP_OK_TEXT = "\u1800 OK"
 _AP_STATION_WARP_MARKER = "-- AP_STATION_WARP"
@@ -1246,8 +1313,8 @@ def install_station_map_warp(
     if enabled:
         init_text = init_text.rstrip() + "\n\n" + _station_warp_flag_bootstrap(req, rch)
     init_data = init_text.encode("utf-8")
-    # Write init before registering the Lua script.
-    # Otherwise rebuilding system.pkg can discard the newly added script.
+
+
     _write_init_lc(romfs, init_data, init_pkg)
 
     if enabled:
@@ -1275,7 +1342,7 @@ end)
 -- AP_MAP_LOGIC_END
 """.lstrip()
 
-# Other seed fields needed by the pause-map list.
+
 _MAP_LOGIC_OPTION_KEYS = (
     "starting_missiles",
     "starting_power_bombs",
@@ -1364,8 +1431,8 @@ def install_map_logic_panel(romfs: Path, rows_lua: bytes | None) -> None:
         _AP_MAP_LOGIC_END,
     )
     scenario_text = scenario_text.rstrip() + "\n\n" + _AP_MAP_LOGIC_BOOTSTRAP
-    # Write scenario changes before registering scripts.
-    # Rebuilding from an older package can discard those scripts.
+
+
     _write_scenario_lc(romfs, scenario_text.encode("utf-8"), scenario_pkg)
     _register_system_script_asset(romfs, "ap_map_logic", src.read_bytes())
     _register_system_script_asset(romfs, "ap_map_logic_rows", rows_lua)
@@ -1403,8 +1470,8 @@ def install_ap_min_life_scripts(romfs: Path) -> None:
         _AP_MIN_LIFE_END,
     )
     text = text.rstrip() + "\n\n" + _AP_MIN_LIFE_BOOTSTRAP
-    # Write the scenario's load call before adding the script file.
-    # Later package reads will then include that call.
+
+
     _write_scenario_lc(romfs, text.encode("utf-8"), scenario_pkg)
     _register_system_script_asset(romfs, "ap_min_life", src.read_bytes())
     log("[OK] min-life save hooks disabled pending crash investigation")
@@ -1502,7 +1569,7 @@ def apply_ap_credits_branding(romfs: Path) -> None:
     txt = Txt.parse(credits_path.read_bytes(), target_game=Game.DREAD)
     ordered = list(txt.strings.items())
 
-    # Rename the game title.
+
     changed_title = False
     for i, (key, value) in enumerate(ordered):
         if key == title_key or (i == 0 and value == "Metroid Dread"):
@@ -1511,7 +1578,7 @@ def apply_ap_credits_branding(romfs: Path) -> None:
                 changed_title = True
             break
 
-    # Add AP credits once, before Major Item Locations.
+
     already = any(k == ap_subtitle_key or v == ap_subtitle for k, v in ordered)
     inserted = False
     if not already:
@@ -1520,13 +1587,13 @@ def apply_ap_credits_branding(romfs: Path) -> None:
             if value == major_title and key.endswith("_TITLE"):
                 insert_at = i
                 break
-        # Handle an empty spoiler log with no Major Item Locations section.
+
         if insert_at is None:
             for i, (key, _value) in enumerate(ordered):
                 if key.startswith("CREDIT_0_") and i > 0:
                     insert_at = i
                     break
-        # As a last resort, insert after the title.
+
         if insert_at is None and ordered:
             insert_at = 1 if len(ordered) > 1 else len(ordered)
         if insert_at is None:
@@ -1538,7 +1605,7 @@ def apply_ap_credits_branding(romfs: Path) -> None:
             ]
             inserted = True
 
-    # Remove unsupported characters from older credit values.
+
     scrubbed = 0
     for i, (key, value) in enumerate(ordered):
         if not key.startswith("CREDIT_R_"):
@@ -1551,7 +1618,7 @@ def apply_ap_credits_branding(romfs: Path) -> None:
             scrubbed += 1
 
     if not changed_title and not inserted and already and not scrubbed:
-        # Also correct the title when AP credits already exist.
+
         if any(k == title_key and v == bread_title for k, v in ordered):
             log("[OK] credits.txt already has AP branding")
             return
@@ -1587,7 +1654,7 @@ def finalize_mod(
     layout = mod_layout_paths(output, mod_compatibility)
     compat = layout["compatibility"]
     mod_root = layout["mod_root"]
-    # Use ODR's output paths before trying older layouts.
+
     romfs_parent = mod_root
     for c in (mod_root, output / "DreadRandovania", output / "contents" / DREAD_TITLE_ID, output):
         if (c / "romfs").is_dir() or (c / "exefs").is_dir():
@@ -1598,12 +1665,12 @@ def finalize_mod(
         f"mod_root={mod_root} romfs_parent={romfs_parent}"
     )
 
-    # Keep patcher.json beside the mod for debugging and layout-ID checks.
+
     dst_json = romfs_parent / "patcher.json"
     shutil.copy2(patcher_json, dst_json)
     log(f"[OK] patcher.json -> {dst_json}")
 
-    # Save the same seed digits used by Init.sApSeedId for the Hub.
+
     seed_for_sidecar = (ap_seed_id or "").strip()
     if not seed_for_sidecar:
         try:
@@ -1622,7 +1689,7 @@ def finalize_mod(
         log(f"[OK] ap_seed.json -> {ap_seed_path} ({seed_for_sidecar!r})")
         ap_seed_id = seed_for_sidecar
 
-    # Map pickups to custom icon names for live text labels.
+
     keys_src = map_icon_keys_json
     if keys_src is None or not keys_src.is_file():
         sibling = patcher_json.with_name(
@@ -1631,7 +1698,7 @@ def finalize_mod(
         if sibling.is_file():
             keys_src = sibling
         else:
-            # Use pickup order to match ODR's icon assignments.
+
             try:
                 from worlds.metroid_bread.tracker.dread_map_icon_labels import build_map_icon_keys_for_patcher, write_map_icon_keys
 
@@ -1661,7 +1728,7 @@ def finalize_mod(
     lua_dst.parent.mkdir(parents=True, exist_ok=True)
     overrides = dread_paths.dread_scripts_dir() / "ap_powerup_overrides.lua"
     odr_lc = lua_dst.with_suffix(".lc")
-    # Keep ODR's generated script and append AP changes.
+
     base_bytes: Optional[bytes] = None
     if odr_lc.is_file():
         base_bytes = odr_lc.read_bytes()
@@ -1678,7 +1745,7 @@ def finalize_mod(
         if overrides.is_file():
             text = text.rstrip() + "\n\n" + overrides.read_text(encoding="utf-8")
             log(f"[OK] Appended AP overrides from {overrides.name}")
-        # Set Flash Shift and All Bosses flags from the seed settings.
+
         requires_main = False
         all_bosses_gate = False
         try:
@@ -1730,10 +1797,10 @@ def finalize_mod(
 
     romfs = romfs_parent / "romfs"
 
-    # Add the AP title and credits without removing ODR's credits.
+
     apply_ap_credits_branding(romfs)
 
-    # Patch the AP loading-tip keys as another check.
+
     try:
         from worlds.metroid_bread.patcher.dread_carousel_tip_patches import apply_carousel_tip_text_patches_to_romfs, carousel_tip_text_patches_enabled
 
@@ -1754,22 +1821,22 @@ def finalize_mod(
     except Exception as exc:
         log(f"[WARN] Carousel tip text_patches failed: {exc}")
 
-    # Remove old ProgressKeeper loading hooks that cleared items.
+
     strip_hk_autosave_from_scenario(romfs)
 
-    # Add hotkeys for the last checkpoint and last save.
+
     install_ap_warp_scripts(romfs)
 
-    # Open Elun's arrival gate for warps and shuffled transport.
+
     install_ap_elun_arrival_gate_scripts(romfs)
 
-    # Set loading tips early for Continue and New Game.
+
     install_ap_loading_tips_scripts(romfs)
 
-    # Store AP seed digits for the client's seed comparison.
+
     install_ap_seed_id_bootstrap(romfs, ap_seed_id)
 
-    # Load station-warp scripts only when enabled and save their settings.
+
     install_station_map_warp(
         romfs,
         station_map_warp,
@@ -1777,25 +1844,26 @@ def finalize_mod(
         reach=station_warp_reach,
     )
 
-    # Show minimum required abilities for the selected map check.
+
     install_map_logic_panel(romfs, map_logic_rows_lua)
 
-    # Put the death-only counter in the DNA row without reading Ryujinx properties.
+
     fix_death_counter_hud_position(romfs)
 
-    # Keep min-life hooks disabled, including on a repatched mod.
+
     install_ap_min_life_scripts(romfs)
     install_ap_received_hud(romfs)
 
-    # Add bounds for painting reachable map areas.
+
     map_src_lua = ROOT / "data" / "reachable_map_cells.lua"
     install_reachable_map_script(romfs, map_src_lua)
     install_map_unlock_region_script(romfs)
 
-    # Add AP logos and green question marks to the map sprite sheet.
-    install_ap_map_icon_atlas(romfs)
 
-    # Skip large debug map exports that the game does not need.
+    install_ap_map_icon_atlas(romfs)
+    install_map_station_icons(romfs, patcher_json)
+
+
     map_src_json = map_src_lua.with_suffix(".json")
     if map_src_json.is_file() and map_src_json.stat().st_size <= 200_000:
         dst_map_json = romfs / "system" / "scripts" / "ap_reachable_map_cells.json"
@@ -1803,7 +1871,7 @@ def finalize_mod(
         shutil.copy2(map_src_json, dst_map_json)
         log(f"[OK] optional debug JSON -> {dst_map_json.name}")
 
-    # Check basic Remote Lua support.
+
     try:
         with open(dst_json, encoding="utf-8") as f:
             data = json.load(f)
@@ -1815,7 +1883,7 @@ def finalize_mod(
         pass
 
     exefs = layout["exefs"]
-    # Use the exefs folder ODR actually wrote.
+
     discovered = romfs_parent / "exefs"
     if discovered.is_dir():
         exefs = discovered
@@ -1826,7 +1894,7 @@ def finalize_mod(
         log(f"[WARN] exefs/ not found — creating {exefs} for custom OdrMap overlay")
         exefs.mkdir(parents=True, exist_ok=True)
 
-    # Add custom map helpers over ODR's normal Remote Lua build when available.
+
     log(f"[INFO] Installing custom OdrMap/OdrTip subsdk9 -> {exefs} ({compat})")
     install_custom_exlaunch(exefs, custom_exlaunch_deploy)
     if station_map_warp:
@@ -1877,7 +1945,7 @@ def patch_from_slot(
     log(f"Freesink: {freesink}")
 
     if clean_output:
-        # Remove only known mod folders, never the whole Atmosphere folder.
+
         clean_mod_output(output, compat)
 
     try:
@@ -1892,11 +1960,11 @@ def patch_from_slot(
     py = find_python_with_odr()
     log(f"Using Python with open-dread-rando: {' '.join(py)}")
 
-    # Keep patcher.json compatible with the installed ODR schema.
+
     from worlds.metroid_bread.patcher.ap_to_patcher import apply_upgrade_menu_flags, sanitize_patcher_for_odr
 
     apply_upgrade_menu_flags(patcher_data, py_cmd=py)
-    # Save AP-only fields before removing them for ODR validation.
+
     ap_seed_id = str(patcher_data.pop("_ap_seed_id", "") or "").strip() or None
     station_map_warp = bool(patcher_data.pop("_ap_station_map_warp", False))
     station_warp_requirement = str(
@@ -1905,8 +1973,8 @@ def patch_from_slot(
     station_warp_reach = str(
         patcher_data.pop("_ap_station_warp_reach", "global") or "global"
     )
-    # Building the pause-map ability list currently takes too long.
-    # Keep the builder available but skip it until searches are faster.
+
+
     map_logic_rows_lua = b""
     log("[INFO] pause-map check lines skipped for now")
     stripped = sanitize_patcher_for_odr(patcher_data, py_cmd=py)
@@ -1938,7 +2006,7 @@ def patch_from_slot(
         f"({keys_data.get('custom_icon_count', 0)} MAP_ICON_ItemCustom* keys)"
     )
 
-    # Validate with schema.json without importing the full patcher.
+
     val = subprocess.run(
         py
         + [
@@ -1982,7 +2050,7 @@ def patch_from_slot(
     log("[OK] patcher.json passes open-dread-rando schema")
 
     run_open_dread_rando(py, out_json, base_rom, output)
-    # Try the active layout, then the other platform and older paths.
+
     romfs_candidates = [
         layout["romfs"],
         output / "contents" / DREAD_TITLE_ID / "romfs",
@@ -2012,7 +2080,7 @@ def patch_from_slot(
         station_warp_reach=station_warp_reach,
         map_logic_rows_lua=map_logic_rows_lua,
     )
-    # Leave offline dim-map painting off by default and ignore its failures.
+
     maybe_reveal_minimap_save(enabled=reveal_minimap_save)
 
     log("\n" + "=" * 60)

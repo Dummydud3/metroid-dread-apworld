@@ -7,8 +7,13 @@ from typing import Any, Dict, Mapping, Optional
 
 from worlds.metroid_bread.logic.dread_logic import TRICK_TO_OPTION
 
-# Read ammo, DNA, and patch options from world.options.
+
 _EXTRA_LOGIC_OPTIONS = (
+    "starting_missiles", "missile_tank_ammo", "missile_plus_tank_ammo",
+    "immediate_energy_parts", "x_starts_released",
+    "vanilla_flash_shift_behaviour", "flash_shift_upgrade_amount",
+    "flash_shift_upgrade_count", "flash_shift_included_ammo",
+    "flash_shift_upgrade_requires_main_item",
     "required_dna",
     "energy_per_tank",
     "starting_power_bombs",
@@ -23,9 +28,9 @@ LOGIC_OPTION_NAMES: tuple[str, ...] = tuple(
     sorted(set(TRICK_TO_OPTION.values()) | set(_EXTRA_LOGIC_OPTIONS))
 )
 
-# Map spoiler labels to option fields.
+
 _SPOILER_LABEL_TO_OPTION: Dict[str, str] = {
-    # Current option display names.
+
     "Knowledge": "knowledge_tricks",
     "Movement": "movement_tricks",
     "Combat": "combat_tricks",
@@ -52,7 +57,7 @@ _SPOILER_LABEL_TO_OPTION: Dict[str, str] = {
     "Cross Bomb Launch": "cross_bomb_launch",
     "Floor Clip": "floor_clip",
     "Climb Sloped Surfaces": "climb_sloped_surfaces",
-    # Accept older AP option names.
+
     "Knowledge Tricks": "knowledge_tricks",
     "Movement Tricks": "movement_tricks",
     "Combat Tricks": "combat_tricks",
@@ -74,7 +79,7 @@ _SPOILER_LABEL_TO_OPTION: Dict[str, str] = {
     "Transport Randomizer": "transport_rando",
 }
 
-# Accept RDV trick levels and older AP names.
+
 _DIFFICULTY_WORDS: Dict[str, int] = {
     "disabled": 0,
     "beginner": 1,
@@ -82,7 +87,7 @@ _DIFFICULTY_WORDS: Dict[str, int] = {
     "advanced": 3,
     "expert": 4,
     "ludicrous": 5,
-    # Accept older Hub and Seed Manager names.
+
     "easy": 2,
     "medium": 3,
     "hard": 4,
@@ -130,7 +135,7 @@ def parse_logic_options_from_spoiler_text(text: str) -> Dict[str, int]:
     if not text:
         return {}
     out: Dict[str, int] = {}
-    # Stop before placements and playthroughs to avoid reading location names as options.
+
     header = text
     for marker in ("\nLocations:", "\nPlaythrough:", "\nDREAD_PATCH_EXTRAS_JSON:"):
         idx = header.find(marker)

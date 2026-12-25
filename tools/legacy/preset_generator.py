@@ -4,9 +4,9 @@
 def create_minimal_preset(game_name, player_name):
     """Create a minimal preset structure for a non-Dread game."""
     
-    # Map AP game names to RDV game IDs.
+
     GAME_NAME_MAPPING = {
-        # Games supported by RDV.
+
         "Metroid Prime": "prime1",
         "Metroid Prime 2": "prime2", 
         "Metroid Prime 3": "prime3",
@@ -17,38 +17,38 @@ def create_minimal_preset(game_name, player_name):
         "Metroid Fusion": "fusion",
         "Samus Returns": "samus_returns",
         
-        # Use an example game for unsupported games.
-        "Hollow Knight": "prime1",  # Use Prime as the example game.
+
+        "Hollow Knight": "prime1",
         "HKPlayer": "prime1",
         "A Link to the Past": "prime1",
         "Zelda": "prime1",
-        # Use prime1 as the fallback for additional games.
+
     }
     
-    # Find the game ID.
+
     game_id = GAME_NAME_MAPPING.get(game_name)
     
-    # Try the player name if the game is unknown.
+
     if not game_id:
         if "HK" in player_name or "Hollow" in player_name:
-            game_id = "prime1"  # Use the example game.
+            game_id = "prime1"
         elif "Prime" in player_name or "Metroid" in player_name:
             game_id = "prime1"
         else:
-            game_id = "prime1"  # Use the safe default game.
+            game_id = "prime1"
     
-    # Build a small preset with the required settings.
+
     
-    # Choose the base settings for this game.
+
     configuration = get_minimal_configuration(game_id)
     
     preset = {
-        "schema_version": 111,  # Use the current schema version to avoid conversion problems.
+        "schema_version": 111,
         "base_preset_uuid": None,
         "name": f"{game_name} Items (Archipelago)",
         "uuid": f"00000000-0000-0000-0000-{hash(player_name) % 1000000000000:012d}",
         "description": f"Placeholder preset for displaying {game_name} item names in Archipelago multiworld",
-        "game": game_id,  # Use a supported game as the fallback.
+        "game": game_id,
         "configuration": configuration
     }
     
@@ -59,14 +59,14 @@ def get_minimal_configuration(game_id):
     """Get minimal required configuration for each game type."""
     
     if game_id == "prime1":
-        # Read the full Prime 1 settings beside this module.
+
         import os
         import json
 
         module_dir = os.path.dirname(__file__)
         candidates = [
             os.path.join(module_dir, "prime_config_complete.json"),
-            # Try the old repository-root path last.
+
             os.path.join(module_dir, "..", "..", "prime_config_complete.json"),
         ]
         last_error = None
@@ -84,7 +84,7 @@ def get_minimal_configuration(game_id):
         return get_minimal_prime_config()
     
     elif game_id == "dread":
-        # Build Metroid Bread settings.
+
         return {
             "trick_level": {
                 "minimal_logic": False,
@@ -110,7 +110,7 @@ def get_minimal_configuration(game_id):
         }
     
     else:
-        # Use general fallback settings if the game is unexpected.
+
         return {
             "trick_level": {
                 "minimal_logic": False,
@@ -119,7 +119,7 @@ def get_minimal_configuration(game_id):
         }
 
 
-# Match included_ammo length to each Prime item's ammo list.
+
 PRIME1_AMMO_PICKUP_DEFAULTS = {
     "Missile Launcher": {
         "num_shuffled_pickups": 1,
@@ -152,7 +152,7 @@ def _ensure_prime_ammo_included(cfg):
 
 def get_minimal_prime_config():
     """Fallback minimal Prime config if complete config can't be loaded."""
-    # Include one ammo entry each for Missile Launcher and Power Bomb.
+
     return {
         "trick_level": {
             "minimal_logic": False,
@@ -343,7 +343,7 @@ def get_minimal_prime_config():
     }
 
 
-# Write the start as Region/Area/Node.
+
 DEFAULT_STARTING_LOCATIONS = {
     "prime1": "Tallon Overworld/Landing Site/Ship",
     "prime2": "Temple Grounds/Landing Site/Ship",
@@ -376,7 +376,7 @@ def _starting_pickups_for_game(game_id):
     except Exception:
         pass
 
-    # Match the defaults in prime_config_complete.json.
+
     return ["Power Beam", "Combat Visor", "Scan Visor", "Power Suit"]
 
 
@@ -394,20 +394,20 @@ def create_minimal_game_modification(game_id, player_index):
         },
         "dock_connections": {},
         "dock_weakness": {},
-        "locations": [],  # This game has no locations in this file.
+        "locations": [],
         "hints": {},
         "game_specific": {},
     }
 
 
-# List games RDV supports for reference.
+
 RANDOVANIA_SUPPORTED_GAMES = {
     "am2r": "AM2R",
     "cave_story": "Cave Story",
     "dread": "Metroid Bread",
     "echoes": "Metroid Prime 2: Echoes",
     "fusion": "Metroid Fusion",
-    "hk": "Hollow Knight",  # Check whether the game is supported.
+    "hk": "Hollow Knight",
     "prime1": "Metroid Prime",
     "prime2": "Metroid Prime 2: Echoes",
     "prime3": "Metroid Prime 3: Corruption",
@@ -415,9 +415,9 @@ RANDOVANIA_SUPPORTED_GAMES = {
     "super_metroid": "Super Metroid",
 }
 
-# Use the same game mapping as create_minimal_preset.
+
 GAME_NAME_MAPPING = {
-    # Games supported by RDV.
+
     "Metroid Prime": "prime1",
     "Metroid Prime 2": "prime2", 
     "Metroid Prime 3": "prime3",
@@ -428,7 +428,7 @@ GAME_NAME_MAPPING = {
     "Metroid Fusion": "fusion",
     "Samus Returns": "samus_returns",
     
-    # Use an example game for unsupported games.
+
     "Hollow Knight": "prime1",
     "HKPlayer": "prime1",
     "A Link to the Past": "prime1",

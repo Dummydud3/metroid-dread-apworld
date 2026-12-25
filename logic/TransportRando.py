@@ -8,13 +8,13 @@ from typing import Any, Dict, List, Optional, Tuple
 from worlds.metroid_bread.logic.DoorRando import REGION_TO_SCENARIO
 
 NodeId = Tuple[str, str, str]
-SideId = str  # Use Region/Area/Node paths.
+SideId = str
 
-# Keep Ghavoran's cutscene shuttle and its other actor paired.
+
 _FLIPPER_CUTSCENE_ACTOR = "wagontrain_quarantine_with_cutscene_000"
 _FLIPPER_PLAIN_ACTOR = "wagontrain_quarantine_000"
 
-# Keep Itorash connected to its normal Hanubia capsule.
+
 _LOCKED_TRANSPORT_REGIONS = frozenset({"Itorash"})
 
 
@@ -37,7 +37,7 @@ def _arrival_spawn(extra: dict, actor: str) -> str:
     start = extra.get("start_point_actor_name")
     if isinstance(start, str) and start.strip():
         return start.strip()
-    # Try the teleporter actor itself as a last resort.
+
     if isinstance(actor, str) and actor.strip():
         return actor.strip()
     raise ValueError(
@@ -81,7 +81,7 @@ def _iter_transport_docks(parser):
                     "type": dock_type,
                     "scenario": scenario,
                     "actor": actor,
-                    # Use the arrival platform in this scenario.
+
                     "arrival_spawn": _arrival_spawn(extra, actor),
                     "asset_id": area_extra.get("asset_id"),
                     "transporter_name": extra.get("transporter_name"),
@@ -107,7 +107,7 @@ def roll_matching(transports: Dict[SideId, dict], rng, mode: str = "randomized")
         by_type[meta["type"]].append(sid)
     matching: Dict[SideId, SideId] = {}
     for _typ, sides in by_type.items():
-        # Retry shuffles to avoid pairing transport within the same scenario.
+
         best: Dict[SideId, SideId] = {}
         best_cross = -1
         for _attempt in range(24):
@@ -191,7 +191,7 @@ def matching_to_elevators(
         elevators.append(_elevator_entry(src, dest))
         elevators.append(_elevator_entry(dest, src))
 
-    # Update the non-cutscene shuttle actor when its cutscene actor is shuffled.
+
     flipper = [
         e for e in elevators
         if e["teleporter"]["actor"] == _FLIPPER_CUTSCENE_ACTOR
@@ -216,18 +216,10 @@ def roll_connected_matching(
     if mode in ("off", "vanilla", None) or mode == 0 or not transports:
         return {}, transports
 
-    # Use a mostly full inventory for this check.
-    full_counts = {
-        "Morph Ball": 1, "Bomb": 1, "Cross Bomb": 1, "Power Bomb": 1,
-        "Charge Beam": 1, "Wide Beam": 1, "Plasma Beam": 1, "Wave Beam": 1,
-        "Diffusion Beam": 1, "Grapple Beam": 1, "Ice Missile": 1,
-        "Storm Missile": 1, "Super Missile": 1, "Varia Suit": 1, "Gravity Suit": 1,
-        "Phantom Cloak": 1, "Flash Shift Upgrade": 3, "Pulse Radar": 1,
-        "Speed Booster": 1, "Spider Magnet": 1, "Spin Boost": 1, "Space Jump": 1,
-        "Screw Attack": 1, "Energy Tank": 12, "Missile Tank": 20, "Power Bomb Tank": 5,
-    }
+    from .item_pool import planned_item_counts
+    full_counts = planned_item_counts(logic.world.options)
     def refresh() -> None:
-        # Rebuild saved links after changing transport destinations.
+
         logic.rebuild_graph()
 
     baseline_inv = logic.inventory_from_counts(full_counts)
@@ -238,7 +230,7 @@ def roll_connected_matching(
 
     for _ in range(attempts):
         matching = roll_matching(transports, rng, mode="randomized")
-        # Apply this layout only for the check.
+
         backups = {}
         for sid, meta in transports.items():
             backups[sid] = dict(meta["node"].get("default_connection") or {})

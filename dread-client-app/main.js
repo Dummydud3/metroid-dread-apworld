@@ -13,11 +13,11 @@ const {
   explainClientExit,
 } = require("./client_exit");
 
-// The world folder is the parent of the Hub folder.
+
 const WORLD_DIR = path.resolve(__dirname, "..");
 const AP_CORE_DIRNAME = "ap_core";
 
-/* Remove the UTF-8 file marker so JSON.parse can read Windows-saved files. */
+
 function stripBom(text) {
   return String(text ?? "").replace(/^\uFEFF/, "");
 }
@@ -26,7 +26,7 @@ function readJsonFile(filePath) {
   return JSON.parse(stripBom(fs.readFileSync(filePath, "utf8")));
 }
 
-/* Write UTF-8 JSON without a file marker. */
+
 function writeJsonFile(filePath, data) {
   fs.writeFileSync(filePath, JSON.stringify(data, null, 2), "utf8");
 }
@@ -78,7 +78,7 @@ function climbForFrozenInstall(startDir) {
 }
 
 function inferApRootFromWorldConfig(worldDir) {
-  // Use saved Hub settings when the extracted files have no nearby AP core.
+
   try {
     const cfgPath = path.join(worldDir, "dread_client_ui_config.json");
     if (!fs.existsSync(cfgPath)) return "";
@@ -90,7 +90,7 @@ function inferApRootFromWorldConfig(worldDir) {
       if (found) return found;
     }
   } catch (_) {
-    /* Continue if this path cannot be read. */
+
   }
   return "";
 }
@@ -133,7 +133,7 @@ function resolveApRoots(worldDir) {
       const install = resolveInstallCandidate(worldDir) || resolved;
       return { importRoot: resolved, installRoot: install };
     }
-    // Use bundled ap_core for imports even when an AP root was provided.
+
     if (core) {
       return { importRoot: core, installRoot: resolved };
     }
@@ -151,7 +151,7 @@ function resolveApRoots(worldDir) {
     return { importRoot: install, installRoot: install };
   }
 
-  // Look for the AP root above worlds/metroid_bread.
+
   const legacy = path.resolve(worldDir, "..", "..");
   const frozen = climbForFrozenInstall(worldDir);
   return {
@@ -204,7 +204,7 @@ const DEFAULT_CONFIG = {
   clean_output: false,
   yaml_path: path.join(PLAYERS_DIR, "dread_player.yaml"),
   hub_stage: "connect",
-  // Show debug messages only when debug logs are enabled.
+
   debug_logs: false,
 };
 
@@ -226,7 +226,7 @@ function pythonSpawnEnv(extra = {}) {
     DREAD_HUB_AP_ROOT: AP_ROOT,
     DREAD_HUB_INSTALL_ROOT: INSTALL_ROOT,
     DREAD_HUB_WORLD_DIR: WORLD_DIR,
-    // Put the AP import path first so world Options.py cannot hide AP Options.py.
+
     PYTHONPATH: [AP_ROOT, WORLD_DIR, process.env.PYTHONPATH || ""]
       .filter(Boolean)
       .join(path.delimiter),
@@ -282,7 +282,7 @@ function loadPatchDefaults() {
 }
 
 function applyLauncherPrefill(cfg) {
-  // Read connection settings passed by the launcher.
+
   const server = process.env.DREAD_HUB_CONNECT;
   const slot = process.env.DREAD_HUB_SLOT;
   const password = process.env.DREAD_HUB_PASSWORD;
@@ -301,7 +301,7 @@ function applyLauncherPrefill(cfg) {
     cfg.slot = String(slot);
   }
   if (password != null) {
-    // Clear the saved password for an empty value or None.
+
     cfg.password = normalizeUriPassword(password);
   }
   if (dreadIp) {
@@ -337,7 +337,7 @@ function applyLauncherPrefill(cfg) {
         cfg.game = gameParam;
       }
     } catch (err) {
-      // Leave invalid connection text for the user to correct.
+
     }
     cfg.auto_connect_ap = true;
   }
@@ -348,7 +348,7 @@ function applyLauncherPrefill(cfg) {
 }
 
 function migratePlaceholderDreadIp(cfg) {
-  // Replace the old example IP; keep other custom IPs.
+
   if (String(cfg.dread_ip || "").trim() !== "1.2.3.4") {
     return false;
   }
@@ -434,7 +434,7 @@ function saveConfig(partial) {
     closeVisualizerWindow();
   }
 
-  // Share patcher settings with the older command-line tools.
+
   try {
     const patchDefaults = loadPatchDefaults();
     const patchCfg = {
@@ -449,7 +449,7 @@ function saveConfig(partial) {
       clean_output: Boolean(cfg.clean_output),
       freesink: Boolean(cfg.freesink),
       games_folder: cfg.games_folder || DEFAULT_OUTPUT_SCAN,
-      // Use the exlaunch/deploy folder included with the world.
+
       custom_exlaunch_deploy:
         patchDefaults.custom_exlaunch_deploy || "exlaunch/deploy",
     };
@@ -484,7 +484,7 @@ function findPythonLauncher() {
     }).status === 0;
 
   if (process.platform !== "win32") {
-    // Install Linux client packages in the Hub's own Python environment.
+
     const venvPython = path.join(WORLD_DIR, "_metroid_bread_venv", "bin", "python");
     if (process.platform === "linux" && fs.existsSync(venvPython)) {
       const venvLauncher = { cmd: venvPython, prefixArgs: [] };
@@ -494,7 +494,7 @@ function findPythonLauncher() {
       }
     }
 
-    // Prefer portable Python that already has the client packages.
+
     const dreadHubPython = (process.env.DREAD_HUB_PYTHON || "").trim();
     if (dreadHubPython && fs.existsSync(dreadHubPython)) {
       const managed = { cmd: dreadHubPython, prefixArgs: [] };
@@ -524,7 +524,7 @@ function findPythonLauncher() {
     return cachedPythonLauncher;
   }
 
-  // Store the Windows client environment in LOCALAPPDATA/MetroidBread/venv.
+
   const winVenvPython = path.join(
     process.env.LOCALAPPDATA || "",
     "MetroidBread",
@@ -543,7 +543,7 @@ function findPythonLauncher() {
   const dreadHubPython = (process.env.DREAD_HUB_PYTHON || "").trim();
   if (dreadHubPython && fs.existsSync(dreadHubPython)) {
     const managed = { cmd: dreadHubPython, prefixArgs: [] };
-    // Use managed Python first; use a bare version only to set up its packages.
+
     if (
       probeCandidate(managed, hasWebsockets) ||
       probeCandidate(managed, hasOdr) ||
@@ -554,7 +554,7 @@ function findPythonLauncher() {
     }
   }
 
-  // Prefer Python with client packages already installed.
+
   const candidates = [
     { cmd: "py", prefixArgs: ["-3.11"] },
     { cmd: "py", prefixArgs: ["-3.12"] },
@@ -567,7 +567,7 @@ function findPythonLauncher() {
     candidates.find((c) => probeCandidate(c, hasOdr)) ||
     candidates.find((c) => probeCandidate(c, hasPathspec)) ||
     candidates.find((c) => probeCandidate(c, versionOkShared));
-  // Report missing Python rather than using an untested py -3.11 fallback.
+
   if (!found) {
     return null;
   }
@@ -575,7 +575,7 @@ function findPythonLauncher() {
   return cachedPythonLauncher;
 }
 
-/* Read HUB_CLIENT_PYTHON from the dependency helper's output. */
+
 function parseHubClientPython(text) {
   const m = String(text || "").match(/^HUB_CLIENT_PYTHON=(.+)$/m);
   if (!m) return null;
@@ -640,7 +640,7 @@ function ensureClientDeps(launcher) {
         `Failed to install Python client packages (exit ${result.status}).`,
     };
   }
-  // Check again after the helper creates or updates the Python environment.
+
   if (process.platform === "linux" || process.platform === "win32") {
     cachedPythonLauncher = null;
   }
@@ -654,14 +654,14 @@ function ensureClientDeps(launcher) {
 function findRyujinxPath() {
   const home = process.env.USERPROFILE || "";
   const candidates = [
-    // Use the newer portable Ryujinx build when available.
+
     path.join(home, "Downloads", "ryujinx-1.2.78-win_x64", "publish", "Ryujinx.exe"),
     path.join(home, "Desktop", "publish", "Ryujinx.exe"),
     path.join(process.env.LOCALAPPDATA || "", "Ryujinx", "Ryujinx.exe"),
     path.join(process.env.ProgramFiles || "", "Ryujinx", "Ryujinx.exe"),
     "C:\\Ryujinx\\Ryujinx.exe",
   ];
-  // Also check downloaded Ryujinx publish folders, newest first.
+
   try {
     const downloads = path.join(home, "Downloads");
     if (fs.existsSync(downloads)) {
@@ -680,7 +680,7 @@ function findRyujinxPath() {
       candidates.unshift(...found);
     }
   } catch (_) {
-    /* Skip paths that cannot be read. */
+
   }
   const seen = new Set();
   for (const p of candidates) {
@@ -732,7 +732,7 @@ function findDreadRomPath(cfg) {
         return path.join(dir, ent.name);
       }
     } catch {
-      /* Try the next path. */
+
     }
   }
   return "";
@@ -900,12 +900,12 @@ const HUB_LOG_FILENAME = "metroid_bread_hub.log";
 const HUB_LOG_MAX_BYTES = 8 * 1024 * 1024;
 
 function getLogsDir() {
-  // Use the same log folder as Utils.user_path.
+
   const dir = path.join(INSTALL_ROOT, "logs");
   try {
     fs.mkdirSync(dir, { recursive: true });
   } catch (_) {
-    /* Still try to open the path if setup failed. */
+
   }
   return dir;
 }
@@ -926,20 +926,20 @@ function appendHubLogFile(text) {
         try {
           fs.unlinkSync(bak);
         } catch (_) {
-          /* Skip unreadable log files. */
+
         }
         try {
           fs.renameSync(filePath, bak);
         } catch (_) {
-          /* Skip missing or unreadable paths. */
+
         }
       }
     } catch (_) {
-      /* A missing log file is fine. */
+
     }
     fs.appendFileSync(filePath, cleaned, "utf8");
   } catch (_) {
-    /* Do not block the UI if writing the log fails. */
+
   }
 }
 
@@ -950,7 +950,7 @@ function appendLog(stream, text, level = "normal") {
     text: payloadText,
     level: level === "debug" ? "debug" : "normal",
   });
-  // Save all Hub log lines to disk, including debug messages.
+
   const stamp = new Date().toISOString().replace(/\..+$/, "");
   const tag = level === "debug" ? "DEBUG" : stream === "stderr" ? "STDERR" : "INFO";
   appendHubLogFile(`[${stamp}] ${tag} ${payloadText.replace(/\r?\n$/, "")}\n`);
@@ -1021,12 +1021,12 @@ function stopClient() {
       clientProcess.stdin.write("/exit\n");
     }
   } catch (_) {
-    /* Continue without this optional value. */
+
   }
   try {
     clientProcess.kill();
   } catch (_) {
-    /* Continue if this setting cannot be saved. */
+
   }
   clientProcess = null;
   latestStatus = null;
@@ -1057,19 +1057,19 @@ function normalizeConnectOpts(opts) {
   let dreadIp = String(opts.dreadIp || "127.0.0.1").trim() || "127.0.0.1";
   let roomId = "";
 
-  // Accept an Archipelago room page URL.
+
   const roomMatch = server.match(/\/room\/([A-Za-z0-9_-]+)/i);
   if (roomMatch) {
     roomId = roomMatch[1];
   }
 
-  // Accept optional scheme and slot:password@host:port text.
+
   const parsed = parseConnectServerString(server);
   if (parsed.server) {
     server = parsed.server;
   }
   if (parsed.hasUserinfo) {
-    // Use slot and password details from the server text first.
+
     if (parsed.slot) slot = parsed.slot;
     password = parsed.password || "";
   }
@@ -1077,7 +1077,7 @@ function normalizeConnectOpts(opts) {
     roomId = parsed.room;
   }
 
-  // Remove leftover URL parts before passing --connect.
+
   server = String(server || "")
     .replace(/^wss?:\/\//i, "")
     .replace(/^archipelago:\/\//i, "")
@@ -1162,7 +1162,7 @@ function startClient(opts) {
     appendLog("stdout", `[app] ${deps.message.replace(/\n/g, "\n[app] ")}\n`);
   }
 
-  // Use the Python environment created by ensure_client_deps.
+
   const launchPy = deps.python || findPythonLauncher() || launcher;
   const { cmd, prefixArgs } = launchPy;
   appendLog("stdout", `[app] Starting client with ${formatPythonCmd(launchPy)}\n`);
@@ -1181,7 +1181,7 @@ function startClient(opts) {
   if (normalized.password) {
     args.push("--password", normalized.password);
   }
-  // Connect to AP before attaching to the game.
+
   if (normalized.autoConnectDread) {
     args.push("--auto-dread");
   } else {
@@ -1191,7 +1191,7 @@ function startClient(opts) {
   let stderrBuf = "";
   try {
     const spawnEnv = pythonSpawnEnv();
-    // Use the same installed Python for nested Hub tools.
+
     if (!prefixArgs.length) {
       spawnEnv.DREAD_HUB_PYTHON = cmd;
     }
@@ -1243,7 +1243,7 @@ function startClient(opts) {
     appendLog("stdout", `\n[app] Client exited (code=${code}, signal=${signal || "none"})\n`);
     const crashHint = explainClientExit(code, stderrBuf);
     if (crashHint && stderrBuf.trim()) {
-      // Show errors separately from UI status messages.
+
       appendLog("stdout", `[app] ${crashHint.replace(/\n/g, "\n[app] ")}\n`);
     }
     latestStatus = {
@@ -1357,7 +1357,7 @@ function runPatch(opts) {
   ];
   if (cfg.clean_output) args.push("--clean");
   args.push(cfg.freesink ? "--freesink" : "--no-freesink");
-  // Use the deployment files bundled with the world when available.
+
   const bundledDeploy = path.join(WORLD_DIR, "exlaunch", "deploy");
   if (fs.existsSync(path.join(bundledDeploy, "subsdk9"))) {
     args.push("--custom-exlaunch-deploy", bundledDeploy);
@@ -1438,7 +1438,7 @@ function cancelPatch() {
   try {
     patchProcess.kill();
   } catch {
-    /* Continue if the optional path cannot be read. */
+
   }
   patchProcess = null;
   return { ok: true };
@@ -1472,7 +1472,7 @@ function launchRyujinx(opts = {}) {
   const cwd = path.dirname(ryujinx);
 
   try {
-    // Directly starting Ryujinx from Electron can exit early on Windows.
+
     let child;
     if (process.platform === "win32") {
       child = spawn(
@@ -1495,7 +1495,7 @@ function launchRyujinx(opts = {}) {
     return { ok: false, error: String(err.message || err) };
   }
 
-  // Let the Python client retry until the game's port opens.
+
   const CONNECT_DELAY_MS = 3000;
   if (clientProcess) {
     const ip = cfg.dread_ip || "127.0.0.1";
@@ -1513,7 +1513,7 @@ function launchRyujinx(opts = {}) {
   return { ok: true, ryujinx, rom, connectDelayMs: CONNECT_DELAY_MS };
 }
 
-/* YAML helpers. */
+
 
 function defaultYamlConfig() {
   return {
@@ -1543,17 +1543,11 @@ function defaultYamlConfig() {
         "Wide Beam Door",
       ],
       change_doors_to: [
-        "Bomb Door",
         "Charge Beam Door",
-        "Cross Bomb Door",
-        "Diffusion Beam Door",
         "Grapple Beam Door",
-        "Ice Missile Door",
         "Missile Door",
         "Plasma Beam Door",
         "Power Beam Door",
-        "Power Bomb Door",
-        "Storm Missile Door",
         "Super Missile Door",
         "Wave Beam Door",
         "Wide Beam Door",
@@ -1675,7 +1669,7 @@ function configToYaml(config) {
 }
 
 function parseSimpleYaml(text) {
-  // Read the flat player YAML written by this Hub, including option sets.
+
   const result = defaultYamlConfig();
   const dread = { ...result["Metroid Bread"] };
   let inDread = false;
@@ -1738,7 +1732,7 @@ function parseSimpleYaml(text) {
     dread[key] = val;
   }
 
-  // Convert the old DNA setting to required_dna.
+
   if (dread.required_dna == null && dread.game_goal === "dna_hunt") {
     const count = Number(dread.dna_count);
     if (Number.isFinite(count) && count > 0) dread.required_dna = count;
@@ -1783,7 +1777,7 @@ function saveYamlFile(opts = {}) {
   }
 }
 
-/* Check and install apworld updates. */
+
 
 function runApworldUpdater(actionArgs, { timeoutMs = 180000 } = {}) {
   const launcher = findPythonLauncher();
@@ -1832,7 +1826,7 @@ function runApworldUpdater(actionArgs, { timeoutMs = 180000 } = {}) {
       detail: stderr,
     };
   }
-  // Read the last JSON object; ignore log lines.
+
   let payload = null;
   const lines = stdout.split(/\r?\n/).filter(Boolean);
   for (let i = lines.length - 1; i >= 0; i--) {
@@ -1840,7 +1834,7 @@ function runApworldUpdater(actionArgs, { timeoutMs = 180000 } = {}) {
       payload = JSON.parse(lines[i]);
       break;
     } catch (_err) {
-      /* Try the previous output line. */
+
     }
   }
   if (!payload || typeof payload !== "object") {
@@ -1889,7 +1883,7 @@ function installApworldUpdate(opts = {}) {
 async function promptApworldUpdateIfAvailable({ interactiveIfCurrent = false } = {}) {
   const check = checkApworldUpdate();
   if (!check || check.error === "network_or_prerelease" || check.error === "python_missing") {
-    // Keep startup working when Python or the network is unavailable.
+
     if (interactiveIfCurrent && check && check.message) {
       await dialog.showMessageBox(mainWindow || undefined, {
         type: "info",
@@ -1943,7 +1937,7 @@ async function promptApworldUpdateIfAvailable({ interactiveIfCurrent = false } =
   return { check, installed };
 }
 
-/* App startup and messages. */
+
 
 app.whenReady().then(() => {
   try {
@@ -1957,13 +1951,13 @@ app.whenReady().then(() => {
         `hub_log: ${getHubLogPath()}\n`
     );
   } catch (_) {
-    /* Continue if this optional startup step fails. */
+
   }
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
-  // Check for updates after the window opens.
+
   setTimeout(() => {
     promptApworldUpdateIfAvailable({ interactiveIfCurrent: false }).catch((err) => {
       console.warn("Apworld startup update check failed:", err);
@@ -2180,7 +2174,7 @@ function formatTrickAlt(entries) {
     .join(", ");
 }
 
-/* Keep these checks in sync with yaml_option_conflicts.py. */
+
 function yamlEffectiveEnergyTanks(opts) {
   const tanks = Math.max(0, Number(opts.energy_tanks) || 0);
   const parts = Math.max(0, Number(opts.energy_parts) || 0);
@@ -2188,7 +2182,7 @@ function yamlEffectiveEnergyTanks(opts) {
   return immediate ? tanks + parts : tanks + Math.floor(parts / 4);
 }
 
-/* Use the world's maximum-health calculation. */
+
 function yamlMaxObtainableEnergy(opts) {
   const ept = Math.max(1, Number(opts.energy_per_tank != null ? opts.energy_per_tank : 100) || 100);
   const tanks = Math.max(0, Number(opts.energy_tanks != null ? opts.energy_tanks : 8) || 0);
@@ -2196,7 +2190,7 @@ function yamlMaxObtainableEnergy(opts) {
   return Math.floor(ept - 1 + tanks * ept + parts * (ept / 4));
 }
 
-/* This combat setting still requires enough health for boss damage. */
+
 function yamlCombatBossEnergyNeed(combat) {
   if (combat <= 0) return 799;
   if (combat === 1) return 549;
@@ -2454,7 +2448,7 @@ function evaluateFromCatalogue(opts) {
       };
     }
     const trickAlt = row.trick_alt || null;
-    // The alternative trick preset works without starting items.
+
     const fixAlt =
       budget === 0 || budget < (row.min_kit_size || 0)
         ? formatTrickAlt(trickAlt)
@@ -2568,7 +2562,7 @@ function evaluateFromCatalogue(opts) {
   return severityFor(byKey(key));
 }
 
-/* Run the starting-area check in the background so the UI stays usable. */
+
 let yamlProbeChild = null;
 let yamlProbeToken = 0;
 
@@ -2589,7 +2583,7 @@ function killYamlProbeProcess() {
     try {
       child.kill();
     } catch (__) {
-      /* Continue if the old process is already gone. */
+
     }
   }
 }
@@ -2621,7 +2615,7 @@ function runYamlProbeProcess(payload) {
   killYamlProbeProcess();
 
   const launchPy = findPythonLauncher() || launcher;
-  // Use -P or PYTHONSAFEPATH to keep the script folder off sys.path.
+
   const args = [...(launchPy.prefixArgs || []), "-P", YAML_PROBE_SCRIPT];
 
   return new Promise((resolve) => {
@@ -2726,7 +2720,7 @@ function runYamlProbeProcess(payload) {
         return;
       }
       try {
-        // Read the last non-empty JSON output line.
+
         const lines = out.split(/\r?\n/).filter(Boolean);
         let parsed = null;
         for (let i = lines.length - 1; i >= 0; i--) {
@@ -2736,7 +2730,7 @@ function runYamlProbeProcess(payload) {
             parsed = JSON.parse(line);
             break;
           } catch (_) {
-            /* Try the previous line. */
+
           }
         }
         if (!parsed) {
@@ -2783,7 +2777,7 @@ ipcMain.handle("probe-yaml-start-sphere0", async (_e, opts) => {
   const doorsOff = yamlProbeDoorsOff(payload);
   const tricksOff = yamlProbeAllTricksDisabled(tricks);
   const access = String(payload.accessibility || "items").trim().toLowerCase();
-  // Full accessibility needs a live check of remaining pickups and events.
+
   const needsLive = access === "full";
 
   if (doorsOff && tricksOff && !needsLive) {
@@ -2791,7 +2785,7 @@ ipcMain.handle("probe-yaml-start-sphere0", async (_e, opts) => {
     if (cached) {
       cached.source = "catalogue";
       cached.doors_unvalidated = false;
-      // Cancel the previous check after changing trick settings.
+
       yamlProbeToken += 1;
       killYamlProbeProcess();
       return mergeYamlConflicts(cached, yamlOptionConflicts(payload));

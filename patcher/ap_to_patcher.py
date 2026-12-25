@@ -14,14 +14,14 @@ import dread_paths
 dread_paths.ensure_import_paths()
 
 _ROOT = Path(__file__).resolve().parents[1]
-# Use dread_paths so AP's Options.py takes priority over the world's file.
+
 try:
     import dread_paths
 
     dread_paths.ensure_import_paths()
     _AP_ROOT = dread_paths.AP_ROOT
 except Exception:
-    # Keep the AP path first even without dread_paths.
+
     import os
 
     _AP_ROOT = _ROOT.parents[1] if len(_ROOT.parents) >= 2 else _ROOT
@@ -38,18 +38,18 @@ except Exception:
             sys.path.remove(_s)
         sys.path.insert(0, _s)
 
-# Read pickup actors from the file beside this script.
+
 with open(_ROOT / "data" / "patcher" / "dread_pickup_actors.json", encoding="utf-8") as _f:
     PICKUP_ACTORS = json.load(_f)
 
-# Boss and EMMI rewards use Lua callbacks rather than pickup actors.
+
 with open(_ROOT / "data" / "patcher" / "dread_special_pickups.json", encoding="utf-8") as _f:
     SPECIAL_PICKUPS = json.load(_f)
 
-# Load the Dread item mapping.
+
 from worlds.metroid_bread.patcher.dread_item_mapping import get_dread_item_data, normalize_resource_progression, DEFAULT_STARTING_LOCATION, DEFAULT_STARTING_ITEMS
 
-# Map each placement to the sprite shown after collecting or hinting it.
+
 from worlds.metroid_bread.tracker.dread_map_icon_labels import sprite_for_item
 
 
@@ -57,7 +57,7 @@ from worlds.metroid_bread.tracker.dread_map_icon_labels import sprite_for_item
 def _carousel_tip_env_hint() -> str:
     return "METROID_BREAD_CAROUSEL_TIP_PATCHES=0 to disable later"
 
-# Load the AP-to-RDV location mapping.
+
 from worlds.metroid_bread.patcher.rdvgame_export import AP_TO_RANDOVANIA_LOCATION_MAP
 from worlds.metroid_bread.logic.starting_locations import (
     DEFAULT_PATCHER_REF,
@@ -85,7 +85,7 @@ def _path_to_patcher_ref(path: str, player: str) -> Dict[str, str]:
     return dict(DEFAULT_PATCHER_REF)
 
 
-# Item IDs allowed by ODR 2.19's schema.
+
 VALID_ITEM_IDS = {
     "ITEM_NONE",
     "ITEM_WEAPON_WIDE_BEAM",
@@ -139,7 +139,7 @@ VALID_ITEM_IDS = {
     "ITEM_UPGRADE_SPEED_BOOST_CHARGE",
 }
 
-# Replace old or invalid IDs with supported ones.
+
 ITEM_ID_ALIASES = {
     "ITEM_SONAR_SIGHT": "ITEM_SONAR",
     "ITEM_SPECIAL_SLIDE": "ITEM_FLOOR_SLIDE",
@@ -164,7 +164,7 @@ def _sanitize_resources(resources_groups):
         for entry in group:
             eid = _sanitize_item_id(entry.get("item_id", "ITEM_NONE"))
             qty = entry.get("quantity", 0)
-            # Give missile capacity a useful quantity when mapping the launcher.
+
             if (
                 entry.get("item_id") == "ITEM_WEAPON_MISSILE_LAUNCHER"
                 and eid == "ITEM_WEAPON_MISSILE_MAX"
@@ -180,11 +180,11 @@ def _display_item_name(item_name: str) -> str:
     return item_name.replace("_", " ")
 
 
-# ODR stores credits as UTF-16 text ending in a zero character.
+
 _CREDITS_MAX_LINE = 64
 _CREDITS_MAX_LINES = 16
 
-# Main items shown in the credits, in the normal RDV order.
+
 CREDITS_SPOILER_ITEMS: Tuple[str, ...] = (
     "Wide Beam",
     "Plasma Beam",
@@ -280,7 +280,7 @@ def build_credits_spoiler_log(
     our_player: Optional[str] = None,
 ) -> Dict[str, str]:
     """Build ODR ``spoiler_log`` for credits from AP placements (RDV-style)."""
-    del our_player  # Placements already identify local items and their owner.
+    del our_player
     buckets: Dict[str, List[str]] = {name: [] for name in CREDITS_SPOILER_ITEMS}
     for region, area, _node, item, _item_player, is_ours in placements:
         if not is_ours or item not in _CREDITS_SPOILER_ITEM_SET:
@@ -358,7 +358,7 @@ def _pickup_resources_and_caption(
                 item_data = apply_yield_overrides(item_name, item_data, yield_plan)
         except Exception as exc:
             print(f"[WARN] yield override failed for {item_name}: {exc}")
-        # Use the correct tank or energy amount in local item names.
+
         if item_name in (
             "Missile Tank",
             "Missile+ Tank",
@@ -462,7 +462,7 @@ def create_pickup_entry(
         "actor": actor_data["actor"]
     }
 
-    # The map icon actor may differ from the pickup actor.
+
     map_actor_name = actor_data.get("map_icon_actor") or actor_data["actor"]
     original_actor = {
         "scenario": actor_data["scenario"],
@@ -478,11 +478,11 @@ def create_pickup_entry(
         yield_plan=yield_plan,
     )
 
-    # Give hidden items unique names, question-mark sprites, and Unknown Item labels.
+
     map_icon = {
         "custom_icon": {
             "label": "Unknown Item",
-            "coords": {"row": 7, "col": 15},  # Use ODR's unknown-item sprite.
+            "coords": {"row": 7, "col": 15},
             "is_global": False,
             "full_zoom_scale": False,
         },
@@ -490,7 +490,7 @@ def create_pickup_entry(
     }
 
     if is_foreign:
-        # Give no local resource for foreign items; the AP client delivers them.
+
         return {
             "pickup_type": "actor",
             "caption": caption,
@@ -520,7 +520,7 @@ def create_pickup_entry(
     }
 
 
-# ODR needs the full set of at least 146 pickup entries.
+
 ODR_PICKUPS_MIN_ITEMS = 146
 
 
@@ -616,7 +616,7 @@ COSMETIC_COMBAT_PATHS: dict[str, tuple[str, ...]] = {
     "bShowEnemyDamage": ("cosmetic_patches", "config", "AIManager", "bShowEnemyDamage"),
     "bShowPlayerDamage": ("cosmetic_patches", "config", "AIManager", "bShowPlayerDamage"),
     "enable_death_counter": ("cosmetic_patches", "lua", "custom_init", "enable_death_counter"),
-    # Include this only when the installed ODR schema supports 2.19 fields.
+
     "show_dna_in_hud": ("cosmetic_patches", "lua", "custom_init", "show_dna_in_hud"),
     "enable_room_name_display": ("cosmetic_patches", "lua", "custom_init", "enable_room_name_display"),
     "raven_beak_damage_table_handling": ("game_patches", "raven_beak_damage_table_handling"),
@@ -624,7 +624,7 @@ COSMETIC_COMBAT_PATHS: dict[str, tuple[str, ...]] = {
     "skip_item_popups": ("skip_item_popups",),
     "default_x_released": ("game_patches", "default_x_released"),
     "energy_per_tank": ("energy_per_tank",),
-    # Put energy settings at the root, not under cosmetic_patches.
+
     "immediate_energy_parts": ("immediate_energy_parts",),
 }
 
@@ -644,11 +644,11 @@ def _normalize_constant_environment_damage(raw) -> dict:
         except (TypeError, ValueError):
             out[key] = None
             continue
-        # Zero keeps normal damage; positive values set damage per second.
+
         out[key] = None if num <= 0 else num
     return out
 
-# Remove fields older ODR schemas do not allow.
+
 _CUSTOM_INIT_OPTIONAL_KEYS = frozenset({"show_dna_in_hud"})
 _ROOT_OPTIONAL_KEYS = frozenset({
     "has_flash_upgrades",
@@ -658,7 +658,7 @@ _ROOT_OPTIONAL_KEYS = frozenset({
 })
 _COSMETIC_OPTIONAL_KEYS = frozenset({"split_saves"})
 
-# Reuse the schema checked for each Python interpreter.
+
 _ODR_SCHEMA_CACHE: dict[Optional[tuple], Optional[dict]] = {}
 
 
@@ -676,7 +676,7 @@ def _load_odr_schema(py_cmd: Optional[List[str]] = None) -> Optional[dict]:
     if py_cmd:
         import subprocess
 
-        # Read only the property names needed to filter settings.
+
         probe = (
             "import json,os;"
             "import open_dread_rando;"
@@ -700,7 +700,7 @@ def _load_odr_schema(py_cmd: Optional[List[str]] = None) -> Optional[dict]:
             )
             if r.returncode == 0 and (r.stdout or "").strip():
                 summary = json.loads(r.stdout.strip().splitlines()[-1])
-                # Build a small schema dictionary for the helpers below.
+
                 schema = {
                     "properties": {
                         **{k: {} for k in summary.get("root", [])},
@@ -774,7 +774,7 @@ def _cosmetic_custom_init_field_supported(field: str) -> bool:
     allowed = _load_odr_custom_init_properties()
     if allowed is not None:
         return field in allowed
-    # When ODR is unknown, leave out fields rejected by 2.18 and earlier.
+
     return field not in _CUSTOM_INIT_OPTIONAL_KEYS
 
 
@@ -802,7 +802,7 @@ def sanitize_custom_init_for_odr(
     allowed = _load_odr_custom_init_properties(py_cmd)
     removed: list[str] = []
     if allowed is None:
-        # Use safe defaults if checking the schema fails.
+
         drop = [k for k in list(custom_init) if k in _CUSTOM_INIT_OPTIONAL_KEYS]
     else:
         drop = [k for k in list(custom_init) if k not in allowed]
@@ -826,7 +826,7 @@ def sanitize_root_for_odr(
     if allowed is None:
         drop = [k for k in list(patcher_data) if k in _ROOT_OPTIONAL_KEYS]
     else:
-        # Keep AP-only fields until the final patch step has saved them.
+
         drop = [
             k
             for k in list(patcher_data)
@@ -863,7 +863,7 @@ def sanitize_cosmetic_for_odr(
         except (KeyError, TypeError):
             drop = [k for k in list(cosmetic) if k in _COSMETIC_OPTIONAL_KEYS]
         else:
-            # Remove only known optional fields the installed schema does not support.
+
             drop = [
                 k
                 for k in list(cosmetic)
@@ -1092,16 +1092,16 @@ def apply_dread_patch_extras(patcher_data: dict, extras: dict, *, our_player: st
     if not extras:
         return
 
-    # Remove this before ODR validation; off means no station-warp script.
-    # station_map_warp normally controls whether station warping is enabled.
-    # Also accept warp_allow so an explicit enabled setting is not lost.
+
+
+
     enabled, requirement, reach = _station_warp_from_extras(extras)
     patcher_data["_ap_station_map_warp"] = enabled
     patcher_data["_ap_station_warp_requirement"] = requirement
     patcher_data["_ap_station_warp_reach"] = reach
 
     door_patches = extras.get("door_patches") or []
-    if door_patches:
+    if "door_patches" in extras:
         from worlds.metroid_bread.logic.door_rando_db import (
             ODR_CANNOT_ADD_DOOR_TYPES,
             is_odr_patchable_door_actor,
@@ -1127,7 +1127,7 @@ def apply_dread_patch_extras(patcher_data: dict, extras: dict, *, our_player: st
                 )
             actor_ref = entry.get("actor") if isinstance(entry.get("actor"), dict) else {}
             actor_name = actor_ref.get("actor") if actor_ref else None
-            # Never pass unsupported shutter, thermal, or unknown door types.
+
             if not is_odr_patchable_door_actor(str(actor_name or "")):
                 dropped_actors.append(str(actor_name or "?"))
                 continue
@@ -1150,7 +1150,7 @@ def apply_dread_patch_extras(patcher_data: dict, extras: dict, *, our_player: st
     for field, path in COSMETIC_COMBAT_PATHS.items():
         if field not in cosmetic:
             continue
-        # Skip custom_init fields not supported by installed ODR.
+
         if (
             len(path) >= 4
             and path[:3] == ("cosmetic_patches", "lua", "custom_init")
@@ -1164,23 +1164,23 @@ def apply_dread_patch_extras(patcher_data: dict, extras: dict, *, our_player: st
             continue
         _set_nested(patcher_data, path, cosmetic[field])
 
-    # Put constant heat, cold, and lava damage settings at the root.
+
     if "constant_environment_damage" in cosmetic:
         patcher_data["constant_environment_damage"] = _normalize_constant_environment_damage(
             cosmetic.get("constant_environment_damage")
         )
 
-    # Read seed settings from cosmetic_combat and write ODR's root field.
-    # An explicit root-level value takes priority.
-    # Remove settings the installed ODR does not support.
+
+
+
     if "skip_item_popups" in extras:
         patcher_data["skip_item_popups"] = bool(extras.get("skip_item_popups"))
 
-    # Custom tank energy applies only with Immediate Energy Parts.
+
     if "immediate_energy_parts" in cosmetic and not cosmetic.get("immediate_energy_parts"):
         patcher_data["energy_per_tank"] = 100.0
 
-    # Apply this after appearance settings so it can override the room-name display.
+
     if elevators:
         _apply_elevator_destination_room_names(patcher_data, elevators)
 
@@ -1208,14 +1208,14 @@ def apply_dread_patch_extras(patcher_data: dict, extras: dict, *, our_player: st
             obj = {}
             patcher_data["objective"] = obj
         obj["required_artifacts"] = int(required)
-        # Use the real DNA count for ADAM hints, even if All Bosses forces an artifact.
+
         hint_dna = extras.get("required_dna")
         if hint_dna is None:
             hint_dna = required
         obj["hints"] = _objective_hints_for(
             int(hint_dna), int(extras.get("game_goal", 0) or 0)
         )
-        # Grant extra artifacts so the game gate uses the required count.
+
         start = patcher_data.setdefault("starting_items", {})
         if not isinstance(start, dict):
             start = {}
@@ -1233,12 +1233,12 @@ def apply_dread_patch_extras(patcher_data: dict, extras: dict, *, our_player: st
     if "starting_power_bombs" in extras and int(extras["starting_power_bombs"]) > 0:
         start["ITEM_WEAPON_POWER_BOMB_MAX"] = int(extras["starting_power_bombs"])
     if extras.get("start_with_pulse_radar"):
-        start["ITEM_SONAR"] = 1  # Pulse Radar setting.
-    # Give starting items that make enough checks reachable.
+        start["ITEM_SONAR"] = 1
+
     for item_id, qty in (extras.get("starting_items") or {}).items():
         start[item_id] = max(int(start.get(item_id, 0) or 0), int(qty))
 
-    # Add DNA location hints at ADAM terminals when enabled.
+
     if extras.get("hint_all_dna") and extras.get("dna_locations"):
         from worlds.metroid_bread.patcher.dread_adam_hints import ADAM_HINT_TERMINALS, format_region_hint, JOKE_HINTS
 
@@ -1247,7 +1247,7 @@ def apply_dread_patch_extras(patcher_data: dict, extras: dict, *, our_player: st
         for i, terminal in enumerate(ADAM_HINT_TERMINALS):
             if i < len(dna_locs):
                 loc = dna_locs[i]
-                # Read the hint region from Region - Area - Node.
+
                 region = loc.split(" - ", 1)[0] if " - " in loc else loc
                 text = format_region_hint("Metroid DNA", region)
             else:
@@ -1261,15 +1261,15 @@ def apply_dread_patch_extras(patcher_data: dict, extras: dict, *, our_player: st
         print(f"[OK] hint_all_dna: {min(len(dna_locs), len(ADAM_HINT_TERMINALS))} DNA Adam hints")
 
 
-# Do not use example placeholders as a real seed ID.
+
 _PLACEHOLDER_LAYOUT_UUIDS = frozenset({
     "00000000-0000-1111-0000-000000000000",
 })
-# Use the same layout ID for the same AP room and player.
+
 _AP_DREAD_LAYOUT_NAMESPACE = uuid.UUID("b3c8f0a1-5e2d-4a7b-9c6e-1f8d4a2b0e73")
 
 
-# Add AP branding to the title-screen text.
+
 DEFAULT_ODR_VERSION = "2.18.0"
 _STALE_RDV_SEED_MARKERS = ("Slaaga Spittail Robe", "57GXBFRH")
 _DIFSELECTOR_LABEL_KEYS = (
@@ -1319,7 +1319,7 @@ def format_display_seed_id(seed_key: str) -> str:
         return key[5:]
     if key.startswith("AP_"):
         return key
-    # Do not show fallback file paths on the title screen.
+
     if "/" in key or "\\" in key or len(key) > 48:
         return ""
     return key
@@ -1357,7 +1357,7 @@ def build_company_title_screen(
     odr_version: Optional[str] = None,
     seed_id: str,
 ) -> str:
-    # Allow only printable ASCII in title text, like the credits.
+
     ver = sanitize_credits_text(
         (version or ap_world_version()).strip(),
         max_lines=1,
@@ -1402,14 +1402,14 @@ def normalize_ap_seed_id(value: Optional[str]) -> str:
     raw = (value or "").strip()
     if not raw:
         return ""
-    # Ignore command replies and status text that cannot be seed IDs.
+
     if "|" in raw or "," in raw or "=" in raw or " " in raw:
         return ""
-    # Accept long seed digits, optionally prefixed with SEED_ or AP_.
+
     match = re.fullmatch(r"(?:SEED_|AP_)?(\d{10,})", raw)
     if match:
         return match.group(1)
-    # Also accept the short layout-ID fragment used by some patches.
+
     if re.fullmatch(r"[0-9A-Fa-f]{8}", raw):
         return raw.upper()
     return ""
@@ -1472,7 +1472,7 @@ def resolve_layout_uuid(
     return derived
 
 
-# Remember revealed sprites from the last patcher JSON build.
+
 _LAST_MAP_ICON_SPRITES: Dict[int, Tuple[int, int]] = {}
 
 
@@ -1557,7 +1557,7 @@ def create_patcher_json(
         layout_uuid=layout_uuid,
     )
 
-    # Start with the ODR template structure.
+
     patcher_data = {
         "configuration_identifier": "AP_MULTIWORLD",
         "starting_location": start_ref,
@@ -1568,16 +1568,16 @@ def create_patcher_json(
         "starting_text": [["{c1}Archipelago Multiworld{c0}"]],
         "pickups": [],
         "elevators": template_patcher.get("elevators", []),
-        "hints": [],  # Fill this from the seed's placements below.
+        "hints": [],
         "text_patches": template_patcher.get("text_patches", {}),
-        # Build this from the current seed, not the example template.
+
         "spoiler_log": {},
-        # Copy nested values so seed settings cannot change the shared template.
+
         "cosmetic_patches": copy.deepcopy(template_patcher.get("cosmetic_patches", {})),
         "energy_per_tank": template_patcher.get("energy_per_tank", 100),
-        # Use RDV and Options.py defaults unless YAML settings override them.
+
         "immediate_energy_parts": template_patcher.get("immediate_energy_parts", True),
-        "enable_remote_lua": True,  # Required by the AP client.
+        "enable_remote_lua": True,
         "constant_environment_damage": _normalize_constant_environment_damage(
             template_patcher.get(
                 "constant_environment_damage",
@@ -1585,26 +1585,26 @@ def create_patcher_json(
             )
         ),
         "game_patches": {
-            # The schema does not allow custom files here.
+
             **template_patcher.get("game_patches", {})
         },
         "show_shields_on_minimap": template_patcher.get("show_shields_on_minimap", True),
         "door_patches": template_patcher.get("door_patches", []),
         "tile_group_patches": template_patcher.get("tile_group_patches", []),
         "new_spawn_points": template_patcher.get("new_spawn_points", []),
-        "objective": template_patcher.get("objective", {}),  # Restore the template value.
+        "objective": template_patcher.get("objective", {}),
         "mass_delete_actors": template_patcher.get(
             "mass_delete_actors", {"to_remove": [], "to_keep": []}
         ),
         "layout_uuid": resolved_layout_uuid,
-        # Default to Ryujinx; direct patching switches this for Atmosphere.
+
         "mod_compatibility": "ryujinx",
-        "mod_category": "romfs"  # Required to load the mod correctly.
+        "mod_category": "romfs"
     }
 
     extras = slot.get("patch_extras") if isinstance(slot.get("patch_extras"), dict) else {}
 
-    # Enable the death counter by default unless seed settings override it.
+
     if not extras or extras.get("cosmetic_combat", {}).get("enable_death_counter", True):
         enable_death_counter(patcher_data)
 
@@ -1613,7 +1613,7 @@ def create_patcher_json(
     patcher_data["hints"] = build_adam_hints(placements, our_player=our_player_name)
     print(f"[OK] Generated {len(patcher_data['hints'])} Adam Nav Station hints")
 
-    # Build the Major Item Locations credits from this seed.
+
     spoiler_log = build_credits_spoiler_log(placements, our_player=our_player_name)
     patcher_data["spoiler_log"] = spoiler_log
     print(f"[OK] Credits spoiler_log: {len(spoiler_log)} major item entries")
@@ -1634,7 +1634,7 @@ def create_patcher_json(
     except Exception:
         yield_plan = None
 
-    # Without extra settings, keep normal X release and no DNA requirement.
+
     if not extras:
         if "game_patches" in patcher_data and isinstance(patcher_data["game_patches"], dict):
             patcher_data["game_patches"]["default_x_released"] = False
@@ -1642,25 +1642,25 @@ def create_patcher_json(
             patcher_data["objective"]["required_artifacts"] = 0
             patcher_data["objective"]["hints"] = []
 
-    # Keep starting items supported by the ODR schema.
+
     start = patcher_data.get("starting_items") or {}
     patcher_data["starting_items"] = {
         _sanitize_item_id(k): v for k, v in start.items() if _sanitize_item_id(k) != "ITEM_NONE" or k == "ITEM_NONE"
     }
     
-    # Build one entry per pickup index, even if a location is listed twice.
+
     foreign_count = 0
     dread_count = 0
     seen_indices: set[int] = set()
     skipped_dupes = 0
-    # Map pickup indexes to revealed icon labels.
+
     map_icon_item_by_pickup: dict[int, str] = {}
-    # Map pickup indexes to revealed sprite rows and columns.
+
     map_icon_sprite_by_pickup: dict[int, tuple[int, int]] = {}
     dna_artifact_next = 1
 
     for region, area, node, item, item_player, is_ours in placements:
-        # Read the pickup index.
+
         location_key = f"{region}/{area}/{node}"
         if location_key not in AP_TO_RANDOVANIA_LOCATION_MAP:
             print(f"[WARNING] Unknown location: {location_key}")
@@ -1705,7 +1705,7 @@ def create_patcher_json(
                     item, is_foreign=is_foreign
                 )
 
-    # Clear leftover normal pickups even when the AP pool is smaller.
+
     pool_before_pad = len(patcher_data["pickups"])
     nothing_padded = pad_pickups_with_nothing(
         patcher_data, seen_indices=seen_indices
@@ -1734,7 +1734,7 @@ def create_patcher_json(
     if skipped_dupes:
         print(f"     - skipped {skipped_dupes} duplicate placements")
 
-    # Build unknown and revealed labels for reachable and unreachable checks.
+
     from worlds.metroid_bread.tracker.dread_map_icon_labels import build_map_icon_keys_for_patcher, build_map_label_text_patches, item_names_by_custom_n, merge_text_patches
 
     _LAST_MAP_ICON_SPRITES.clear()
@@ -1757,7 +1757,7 @@ def create_patcher_json(
     if no_icon:
         print(f"     - {no_icon} pickups keep their vanilla map icon (no ItemCustom slot)")
 
-    # Enable the five AP loading-tip slots by default.
+
     from worlds.metroid_bread.patcher.dread_carousel_tip_patches import build_carousel_tip_text_patches, carousel_tip_text_patches_enabled
 
     if carousel_tip_text_patches_enabled():
@@ -1772,14 +1772,14 @@ def create_patcher_json(
     else:
         print("[INFO] Carousel tip text_patches skipped (disabled)")
 
-    # Replace example title text with AP branding and the real seed ID.
+
     title = apply_company_title_screen(patcher_data, seed_id=seed_name)
     print(f"[OK] Title screen: {title.replace(chr(10), ' / ')}")
 
-    # Add upgrade menu rows only when ODR 2.19 or newer supports them.
+
     apply_upgrade_menu_flags(patcher_data)
 
-    # Remove any remaining fields unsupported by installed ODR.
+
     removed = sanitize_patcher_for_odr(patcher_data)
     if removed:
         print(

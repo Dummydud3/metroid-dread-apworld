@@ -1,6 +1,6 @@
 #!/bin/bash
-# Start the Seed Manager on Linux or macOS.
-# Install packages in a local Python environment, not system Python.
+
+
 
 set -euo pipefail
 

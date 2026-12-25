@@ -11,7 +11,7 @@ assert "kivy" not in sys.modules, "kvui should be imported before kivy for froze
 if sys.platform == "win32":
     import ctypes
 
-    # kivy 2.2.0 introduced DPI awareness on Windows, but it makes the UI enter an infinitely recursive...
+
     ctypes.windll.shcore.SetProcessDpiAwareness(0)
 
 os.environ["KIVY_NO_CONSOLELOG"] = "1"
@@ -32,9 +32,9 @@ from kivy.config import Config
 
 Config.set("input", "mouse", "mouse,disable_multitouch")
 Config.set("kivy", "exit_on_escape", "0")
-Config.set("graphics", "multisamples", "0")  # multisamples crash old intel drivers
+Config.set("graphics", "multisamples", "0")
 
-# Workaround for Kivy issue #9226.
+
 from kivy.utils import platform
 if platform == "linux":
     options = Config.options("input")
@@ -42,10 +42,10 @@ if platform == "linux":
         if Config.get("input", option) == "probesysfs":
             Config.remove_option("input", option)
 
-# Workaround for an issue where importing kivy.core.window before loading sounds
+
 from kivy.core.audio import SoundLoader
 for classobj in SoundLoader._classes:
-    # The least invasive way to force a SoundLoader class to load its audio engine seems to be calling
+
     classobj.extensions()
 
 from kivymd.uix.divider import MDDivider
@@ -152,7 +152,7 @@ class ScrollBox(MDScrollView):
         super().__init__(*args, **kwargs)
 
 
-# thanks kivymd
+
 class ToggleButton(MDButton, ToggleButtonBehavior):
     def __init__(self, *args, **kwargs):
         super(ToggleButton, self).__init__(*args, **kwargs)
@@ -185,11 +185,11 @@ class ToggleButton(MDButton, ToggleButtonBehavior):
                 child.icon_color = self.theme_cls.primaryColor
 
 
-# thanks kivymd
+
 class ResizableTextField(MDTextField):
     """Resizable MDTextField that manually overrides the builtin sizing."""
     def __init__(self, *args, **kwargs):
-        # cursed rules override
+
         rules = Builder.match(self)
         textfield = next((rule for rule in rules if rule.name == f"<MDTextField>"), None)
         if textfield:
@@ -209,7 +209,7 @@ def on_release(self: MDButton, *args):
 MDButton.on_release = on_release
 
 
-# I was surprised to find this didn't already exist in kivy :(
+
 class HoverBehavior(object):
     """originally from https://stackoverflow.com/a/605348110"""
     hovered = BooleanProperty(False)
@@ -224,12 +224,12 @@ class HoverBehavior(object):
 
     def on_mouse_pos(self, window, pos):
         if not self.get_root_window():
-            return  # Abort if not displayed
+            return
 
-        # to_widget translates window pos to within widget pos
+
         inside = self.collide_point(*self.to_widget(*pos))
         if self.hovered == inside:
-            return  # We have already done what was needed
+            return
         self.border_point = pos
         self.hovered = inside
 
@@ -239,7 +239,7 @@ class HoverBehavior(object):
             self.dispatch("on_leave")
 
     def on_cursor_leave(self, *args):
-        # if the mouse left the window, it is obviously no longer inside the hover label.
+
         self.hovered = BooleanProperty(False)
         self.border_point = ObjectProperty(None)
         self.dispatch("on_leave")
@@ -265,7 +265,7 @@ class TooltipLabel(HovererableLabel, MDTooltip):
 
     def create_tooltip(self, text, x, y):
         text = text.replace("<br>", "\n").replace("&amp;", "&").replace("&bl;", "[").replace("&br;", "]")
-        # position float layout
+
         center_x, center_y = self.to_window(self.center_x, self.center_y)
         self.shift_y = y - center_y
         shift_x = center_x - x
@@ -275,7 +275,7 @@ class TooltipLabel(HovererableLabel, MDTooltip):
             self.shift_right = shift_x
 
         if self._tooltip:
-            # update
+
             self._tooltip.text = text
         else:
             self._tooltip = ToolTip(text=text, pos_hint={})
@@ -283,14 +283,14 @@ class TooltipLabel(HovererableLabel, MDTooltip):
 
     def on_mouse_pos(self, window, pos):
         if not self.get_root_window():
-            return  # Abort if not displayed
+            return
         if self.disabled:
             return
         super().on_mouse_pos(window, pos)
         if self.refs and self.hovered:
 
             tx, ty = self.to_widget(*pos, relative=True)
-            # Why TF is Y flipped *within* the texture?
+
             ty = self.texture_size[1] - ty
             hit = False
             for uid, zones in self.refs.items():
@@ -409,7 +409,7 @@ class SelectableLabel(RecycleDataViewBehavior, TooltipLabel):
             if self.selected:
                 self.parent.clear_selection()
             else:
-                # Not a fan of the following few lines, but they work.
+
                 temp = MarkupLabel(text=self.text).markup
                 text = "".join(part for part in temp if not part.startswith("["))
                 cmdinput = MDApp.get_running_app().textinput
@@ -432,7 +432,7 @@ class MarkupDropdownTextItem(MDDropdownTextItem):
         for child in self.children:
             if child.__class__ == MDLabel:
                 child.markup = True
-    # Currently, this only lets us do markup on text that does not have any icons
+
 
 
 class MarkupDropdown(MDDropdownMenu):
@@ -501,7 +501,7 @@ class MarkupDropdown(MDDropdownMenu):
             items.append(data)
 
         self._items = items
-        # Update items in view
+
         if hasattr(self, "menu"):
             self.menu.data = self._items
 
@@ -539,7 +539,7 @@ class AutocompleteHintInput(ResizableTextField):
                 try:
                     index = item_name.lower().index(lowered)
                 except ValueError:
-                    pass  # substring not found
+                    pass
                 else:
                     text = escape_markup(item_name)
                     text = text[:index] + "[b]" + text[index:index+len(value)]+"[/b]"+text[index+len(value):]
@@ -618,15 +618,15 @@ class HintLabel(RecycleDataViewBehavior, MDBoxLayout):
         """ Add selection on touch down """
         if super(HintLabel, self).on_touch_down(touch):
             return True
-        if self.index:  # skip header
+        if self.index:
             if self.collide_point(*touch.pos):
                 status_label = self.ids["status"]
                 if status_label.collide_point(*touch.pos):
                     if self.hint["status"] == HintStatus.HINT_FOUND:
                         return
                     ctx = MDApp.get_running_app().ctx
-                    if ctx.slot_concerns_self(self.hint["receiving_player"]):  # If this player owns this hint
-                        # open a dropdown
+                    if ctx.slot_concerns_self(self.hint["receiving_player"]):
+
                         self.dropdown.open()
                 elif self.selected:
                     self.parent.clear_selection()
@@ -643,7 +643,7 @@ class HintLabel(RecycleDataViewBehavior, MDBoxLayout):
             parent = self.parent
             parent.clear_selection()
             parent: HintLog = parent.parent
-            # find correct column
+
             for child in self.children:
                 if child.collide_point(*touch.pos):
                     key = child.sort_key
@@ -654,7 +654,7 @@ class HintLabel(RecycleDataViewBehavior, MDBoxLayout):
                             remove_between_brackets.sub("", element[key]["text"]).lower()
                         )
                     if key == parent.sort_key:
-                        # second click reverses order
+
                         parent.reversed = not parent.reversed
                     else:
                         parent.sort_key = key
@@ -801,7 +801,7 @@ class CommandButton(MDButton, MDTooltip):
 
     def on_enter(self):
         self._tooltip.text = self.manager.commandprocessor.get_help_text()
-        self._tooltip.font_size = dp(20 - (len(self._tooltip.text) // 400))  # mostly guessing on the numbers here
+        self._tooltip.font_size = dp(20 - (len(self._tooltip.text) // 400))
         self.display_tooltip()
 
     def on_leave(self):
@@ -829,7 +829,7 @@ class GameManager(ThemedApp):
         self.json_to_kivy_parser = KivyJSONtoTextParser(ctx)
         self.log_panels: typing.Dict[str, Widget] = {}
 
-        # keep track of last used command to autofill on click
+
         self.last_autofillable_command = "!hint"
         autofillable_commands = ("!hint_location", "!hint", "!getitem")
         original_say = ctx.on_user_say
@@ -867,7 +867,7 @@ class GameManager(ThemedApp):
         self.grid.cols = 1
         self.connect_layout = MDBoxLayout(orientation="horizontal", size_hint_y=None, height=dp(40),
                                           spacing=5, padding=(5, 10))
-        # top part
+
         server_label = ServerLabel(width=dp(75))
         self.connect_layout.add_widget(server_label)
         self.server_connect_bar = ConnectBarTextInput(text=self.ctx.suggested_address or "archipelago.gg:",
@@ -889,10 +889,10 @@ class GameManager(ThemedApp):
         self.progressbar = MDLinearProgressIndicator(size_hint_y=None, height=3)
         self.grid.add_widget(self.progressbar)
 
-        # middle part
+
         self.screens = MDScreenManagerBase(pos_hint={"center_x": 0.5})
         self.tabs = MDNavigationBar(orientation="horizontal", size_hint_y=None, height=dp(40), set_bars_color=True)
-        # bind the method to the bar for back compatibility
+
         self.tabs.remove_tab = self.remove_client_tab
         self.screens.current_tab = self.add_client_tab(
             "All" if len(self.logging_pairs) > 1 else "Archipelago",
@@ -919,7 +919,7 @@ class GameManager(ThemedApp):
 
         self.grid.add_widget(self.main_area_container)
 
-        # bottom part
+
         bottom_layout = MDBoxLayout(orientation="horizontal", size_hint_y=None, height=dp(40), spacing=5, padding=(5, 10))
         info_button = CommandButton(MDButtonText(text="Command:", halign="left"), manager=self, radius=5,
                                     style="filled", size=(dp(100), dp(70)), size_hint_x=None, size_hint_y=None,
@@ -936,7 +936,7 @@ class GameManager(ThemedApp):
         Clock.schedule_interval(self.update_texts, 1 / 30)
         self.container.add_widget(self.grid)
 
-        # If the address contains a port, select it; otherwise, select the host.
+
         s = self.server_connect_bar.text
         host_start = s.find("@") + 1
         ipv6_end = s.find("]", host_start) + 1
@@ -944,7 +944,7 @@ class GameManager(ThemedApp):
         self.server_connect_bar.focus = True
         self.server_connect_bar.select_text(port_start if port_start > 0 else host_start, len(s))
 
-        # Uncomment to enable the kivy live editor console
+
 
         return self.container
 
@@ -968,15 +968,15 @@ class GameManager(ThemedApp):
     def remove_client_tab(self, tab: MDNavigationItemBase) -> None:
         """Called to remove a tab and its screen."""
         tab_index = self.tabs.children.index(tab)
-        # if the tab is currently active we need to swap before removing it
+
         if tab == self.screens.current_tab:
             if not tab_index:
-                # account for the divider
+
                 swap_index = tab_index + 2
             else:
                 swap_index = tab_index - 2
             self.tabs.children[swap_index].on_release()
-            # self.screens.switch_screens(self.tabs.children[swap_index])
+
         if not tab_index:
             divider_index = tab_index + 1
         else:
@@ -1018,7 +1018,7 @@ class GameManager(ThemedApp):
             async_start(self.ctx.connect(self.server_connect_bar.text.replace("/connect ", "")))
 
     def on_stop(self):
-        # "kill" input tasks
+
         for x in range(self.ctx.input_requests):
             self.ctx.input_queue.put_nowait("")
         self.ctx.input_requests = 0
@@ -1086,7 +1086,7 @@ class LogtoUI(logging.Handler):
 
     def handle(self, record: logging.LogRecord) -> None:
         if getattr(record, "skip_gui", False):
-            pass  # skip output
+            pass
         elif getattr(record, "compact_gui", False):
             self.on_log(self.format_compact(record))
         else:
@@ -1094,7 +1094,7 @@ class LogtoUI(logging.Handler):
 
 
 class UILog(MDRecycleView):
-    messages: typing.ClassVar[int]  # comes from kv file
+    messages: typing.ClassVar[int]
     adaptive_height = True
 
     def __init__(self, *loggers_to_handle, **kwargs):
@@ -1183,12 +1183,12 @@ class HintLog(MDRecycleView):
         self.parser = parser
 
     def refresh_hints(self, hints):
-        if not hints:  # Fix the scrolling looking visually wrong in some edge cases
+        if not hints:
             self.scroll_y = 1.0
         data = []
         ctx = MDApp.get_running_app().ctx
         for hint in hints:
-            if not hint.get("status"): # Allows connecting to old servers
+            if not hint.get("status"):
                 hint["status"] = HintStatus.HINT_FOUND if hint["found"] else HintStatus.HINT_UNSPECIFIED
             hint_status_node = self.parser.handle_node({"type": "color",
                                                         "color": status_colors.get(hint["status"], "red"),
@@ -1226,7 +1226,7 @@ class HintLog(MDRecycleView):
 
     @staticmethod
     def hint_sorter(element: dict) -> str:
-        return element["status"]["hint"]["status"]  # By status by default
+        return element["status"]["hint"]["status"]
 
     def fix_heights(self):
         """Workaround fix for divergent texture and layout heights"""
@@ -1246,7 +1246,7 @@ class ApAsyncImage(AsyncImage):
 
 class ImageLoaderPkgutil(ImageLoaderBase):
     def load(self, filename: str) -> typing.List[ImageData]:
-        # take off the "ap:" prefix
+
         module, path = filename[3:].split("/", 1)
         data = pkgutil.get_data(module, path)
         return self._bytes_to_data(data)
@@ -1257,7 +1257,7 @@ class ImageLoaderPkgutil(ImageLoaderBase):
         return loader.load(loader, io.BytesIO(data))
 
 
-# grab the default loader method so we can override it but use it as a fallback
+
 _original_image_loader_load = ImageLoader.load
 
 
@@ -1280,7 +1280,7 @@ class E(ExceptionHandler):
 
 
 class KivyJSONtoTextParser(JSONtoTextParser):
-    # dummy class to absorb kvlang definitions
+
     class TextColors(Widget):
         white: str = StringProperty("FFFFFF")
         black: str = StringProperty("000000")
@@ -1294,14 +1294,14 @@ class KivyJSONtoTextParser(JSONtoTextParser):
         plum: str = StringProperty("AF99EF")
         salmon: str = StringProperty("FA8072")
         orange: str = StringProperty("FF7700")
-        # KivyMD parameters
+
         theme_style: str = StringProperty("Dark")
         primary_palette: str = StringProperty("Lightsteelblue")
         dynamic_scheme_name: str = StringProperty("VIBRANT")
         dynamic_scheme_contrast: int = NumericProperty(0)
 
     def __init__(self, *args, **kwargs):
-        # we grab the color definitions from the .kv file, then overwrite the JSONtoTextParser default entries
+
         colors = self.TextColors()
         color_codes = self.color_codes.copy()
         for name, code in color_codes.items():
@@ -1316,11 +1316,11 @@ class KivyJSONtoTextParser(JSONtoTextParser):
     def _handle_item_name(self, node: JSONMessagePart):
         flags = node.get("flags", 0)
         item_types = []
-        if flags & 0b001:  # advancement
+        if flags & 0b001:
             item_types.append("progression")
-        if flags & 0b010:  # useful
+        if flags & 0b010:
             item_types.append("useful")
-        if flags & 0b100:  # trap
+        if flags & 0b100:
             item_types.append("trap")
         if not item_types:
             item_types.append("normal")
@@ -1353,7 +1353,7 @@ class KivyJSONtoTextParser(JSONtoTextParser):
         return self._handle_text(node)
 
     def _handle_text(self, node: JSONMessagePart):
-        # All other text goes through _handle_color, and we don't want to escape markup twice,
+
         if node.get("type", "text") == "text":
             node["text"] = escape_markup(node["text"])
         for ref in node.get("refs", []):

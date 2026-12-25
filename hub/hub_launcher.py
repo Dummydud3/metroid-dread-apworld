@@ -29,19 +29,19 @@ ELECTRON_REINSTALL_MARKERS = (
 HUB_DIR_NAME = "dread-client-app"
 CONFIG_NAME = "dread_client_ui_config.json"
 CLIENT_SCRIPT_NAME = "client/MetroidBreadClient.py"
-# Extract Hub files when loading the world from an apworld zip.
+
 RUNTIME_WORLD_DIRNAME = "_metroid_bread_runtime"
 APWORLD_STAMP_NAME = ".apworld_hub_source"
-# Change this version when the extracted folder layout changes.
+
 APWORLD_EXTRACT_LAYOUT = "world-pkg-v17"
-# Older Electron extraction could hang or leave files missing.
+
 NODE_MIN_MAJOR = 18
 NODE_LTS_RECOMMENDED = "24"
 MANAGED_NODE_DIRNAME = "node-v24"
 MANAGED_PYTHON_DIRNAME = "python-3.12"
 WORLD_ZIP_PREFIX = "metroid_bread/"
 HUB_ZIP_PREFIX = "metroid_bread/dread-client-app/"
-# Do not extract installed packages, caches, or other unused files.
+
 _EXTRACT_SKIP_PREFIXES = (
     "metroid_bread/dread-client-app/node_modules/",
     "metroid_bread/node_modules/",
@@ -49,7 +49,7 @@ _EXTRACT_SKIP_PREFIXES = (
     "metroid_bread/dread-client-app/.git/",
 )
 _EXTRACT_SKIP_PARTS = ("/__pycache__/", "/.pytest_cache/", "/.mypy_cache/")
-# Never extract deployment backups from older packages.
+
 _EXTRACT_SKIP_NAME_SUFFIXES = (".bak",)
 _EXTRACT_SKIP_NAME_CONTAINS = (".bak-", "subsdk9.bak")
 
@@ -59,10 +59,10 @@ LAUNCH_NEED_DEPS_HINT = (
 )
 
 
-# Windows error and information message-box icons.
+
 _MB_ICONERROR = 0x10
 _MB_ICONINFORMATION = 0x40
-# Allow tests and tools to choose the extraction folder.
+
 RUNTIME_WORLD_DIR_ENV = "METROID_BREAD_RUNTIME_WORLD_DIR"
 
 
@@ -187,7 +187,7 @@ def electron_is_healthy(hub_dir: Path, platform: Optional[str] = None) -> bool:
     binary = pkg / "dist" / rel
     if binary.is_file():
         return True
-    # Accept the expected Electron program even if path.txt is missing.
+
     expected = pkg / "dist" / electron_relative_binary(platform)
     return expected.is_file()
 
@@ -278,7 +278,7 @@ def find_npm() -> Optional[str]:
         if node_major_usable(major) or major is None:
             return str(managed)
 
-    # Use npm.cmd on Windows to avoid selecting npm.ps1.
+
     if os.name == "nt":
         candidates = ("npm.cmd", "npm.exe", "npm")
     else:
@@ -308,7 +308,7 @@ def find_node() -> Optional[str]:
         sys_major = node_major_version(system)
         if node_major_usable(sys_major) or sys_major is None:
             return system
-        # Try managed Node if system Node is older than 18.
+
 
     if managed is not None:
         return str(managed)
@@ -320,7 +320,7 @@ def node_major_version(node: Optional[str] = None) -> Optional[int]:
     if node:
         exe = node
     else:
-        # Use the explicit Node path instead of choosing it again.
+
         managed = managed_node_executable()
         exe = str(managed) if managed else None
         if not exe:
@@ -331,7 +331,7 @@ def node_major_version(node: Optional[str] = None) -> Optional[int]:
                     break
     if not exe:
         return None
-    # Reuse recent version checks so status polls do not keep starting Node.
+
     now = time.monotonic()
     cached = _NODE_MAJOR_CACHE.get(exe)
     if cached is not None and (now - cached[0]) < _NODE_MAJOR_CACHE_TTL_S:
@@ -389,7 +389,7 @@ def find_containing_apworld(start: Optional[Path] = None) -> Optional[Path]:
     for candidate in (here, *here.parents):
         if candidate.suffix.lower() == ".apworld" and candidate.is_file():
             return candidate
-    # Also check the original path text if resolving it changed the layout.
+
     parts = list(here.parts)
     for i, part in enumerate(parts):
         if part.lower().endswith(".apworld"):
@@ -503,7 +503,7 @@ def materialize_hub_from_apworld(apworld: Path, dest_world: Path) -> Path:
     hub_ok = (dest_hub / "package.json").is_file() and (dest_hub / "main.js").is_file()
     client_ok = (dest_world / CLIENT_SCRIPT_NAME).is_file()
 
-    # Reuse Hub files already on disk when the saved package version matches.
+
     if hub_ok and not client_ok:
         logger.info(
             "Completing runtime world files from %s → %s (Hub already present)",
@@ -525,7 +525,7 @@ def materialize_hub_from_apworld(apworld: Path, dest_world: Path) -> Path:
         "Extracting Metroid Bread world+Hub from %s → %s", apworld, dest_world
     )
 
-    # Keep node_modules during refresh so packages need not be reinstalled.
+
     parked_modules: Optional[Path] = None
     modules = dest_hub / "node_modules"
     if modules.is_dir():
@@ -552,7 +552,7 @@ def materialize_hub_from_apworld(apworld: Path, dest_world: Path) -> Path:
             stamp_path.write_text(stamp, encoding="utf-8")
             return dest_hub
 
-    # Keep the user's Hub and patcher settings when refreshing files.
+
     preserved_configs: dict[str, bytes] = {}
     for cfg_name in (CONFIG_NAME, "dread_direct_patch_config.json"):
         cfg_path = dest_world / cfg_name
@@ -562,7 +562,7 @@ def materialize_hub_from_apworld(apworld: Path, dest_world: Path) -> Path:
             except OSError:
                 pass
 
-    # Remove the old Hub files before extracting the new ones.
+
     if dest_hub.exists():
         shutil.rmtree(dest_hub, ignore_errors=True)
 
@@ -610,7 +610,7 @@ def materialize_hub_if_needed() -> Optional[Path]:
         return None
 
 
-# Keep the old name for existing callers.
+
 def ensure_runtime_hub(extra_roots: Optional[Iterable[Path]] = None) -> Optional[Path]:
     return materialize_hub_if_needed()
 
@@ -636,14 +636,14 @@ def candidate_hub_parents(extra: Optional[Iterable[Path]] = None) -> list[Path]:
         for item in extra:
             add(Path(item))
 
-    # Use extracted Hub files when the world is inside an apworld zip.
+
     add(runtime_world_dir())
 
     world = world_package_dir()
-    add(world)  # Try the Hub beside the world package first.
+    add(world)
     add(Path.cwd())
-    add(world.parents[1])  # Try the older Hub path at the AP root.
-    add(world.parent)  # Try the worlds folder used by extracted custom worlds.
+    add(world.parents[1])
+    add(world.parent)
 
     try:
         from Utils import local_path
@@ -659,7 +659,7 @@ def candidate_hub_parents(extra: Optional[Iterable[Path]] = None) -> list[Path]:
     except Exception:
         pass
 
-    # Look for nearby portable builds and common output folders.
+
     here = Path(__file__).resolve()
     for parent in here.parents:
         add(parent / "build" / "dread_dist" / "DreadClient_fresh" / "worlds" / "metroid_bread")
@@ -671,7 +671,7 @@ def candidate_hub_parents(extra: Optional[Iterable[Path]] = None) -> list[Path]:
     return roots
 
 
-# Keep the old function name for tests and callers.
+
 def candidate_ap_roots(extra: Optional[Iterable[Path]] = None) -> list[Path]:
     return candidate_hub_parents(extra)
 
@@ -694,14 +694,14 @@ def _hub_at(root: Path) -> Optional[Path]:
 
 def find_hub_dir(extra_roots: Optional[Iterable[Path]] = None) -> Optional[Path]:
     """Locate dread-client-app with package.json + main.js (extract from apworld if needed)."""
-    # Honor explicit Hub paths before looking beside this source folder.
+
     if extra_roots:
         for root in extra_roots:
             found = _hub_at(Path(root))
             if found is not None:
                 return found
 
-    # Use nearby Hub files for folder installs; extract files for apworld installs.
+
     materialized = materialize_hub_if_needed()
     if materialized is not None:
         return materialized.resolve()
@@ -739,7 +739,7 @@ def find_ap_root_for_hub(hub_dir: Path) -> Path:
         if (parent / "CommonClient.py").is_file() and parent.name.lower() != "ap_core":
             return parent.resolve()
 
-    # Look for the install root in saved Hub paths.
+
     cfg_path = world / CONFIG_NAME
     if cfg_path.is_file():
         try:
@@ -768,7 +768,7 @@ def find_ap_root_for_hub(hub_dir: Path) -> Path:
     except Exception:
         pass
 
-    # Try the AP root above worlds/metroid_bread.
+
     return world.parents[1] if len(world.parents) >= 2 else world
 
 
@@ -802,11 +802,11 @@ def parse_archipelago_uri(url: str) -> dict:
         info["server"] = f"{host}:{port}" if port else host
     if parsed.username:
         info["slot"] = urllib.parse.unquote(parsed.username)
-    # Treat empty passwords and WebHost's None text as no password.
+
     if parsed.password is not None or (
         parsed.netloc and "@" in parsed.netloc and ":" in parsed.netloc.split("@", 1)[0]
     ):
-        # urlparse may return None as password text.
+
         info["password"] = normalize_uri_password(
             parsed.password if parsed.password is not None else ""
         )
@@ -877,7 +877,7 @@ def apply_connect_prefills(world_or_ap_root: Path, connect: Mapping) -> Path:
     except OSError:
         base_res, world_res = base, world
 
-    # Write settings beside the selected Hub or world folder.
+
     if (base / HUB_DIR_NAME / "package.json").is_file() or base_res == world_res:
         cfg_path = base / CONFIG_NAME
     elif (base / "CommonClient.py").is_file() and (world / HUB_DIR_NAME / "package.json").is_file():
@@ -895,7 +895,7 @@ def apply_connect_prefills(world_or_ap_root: Path, connect: Mapping) -> Path:
     if connect.get("server"):
         server = str(connect["server"]).replace("ws://", "").replace("wss://", "")
         if server.startswith("archipelago://"):
-            # Let the Hub handle full URLs; remove the scheme for plain addresses.
+
             pass
         cfg["server"] = server
         changed = True
@@ -903,7 +903,7 @@ def apply_connect_prefills(world_or_ap_root: Path, connect: Mapping) -> Path:
         cfg["slot"] = str(connect["slot"])
         changed = True
     if connect.get("password") is not None:
-        # An empty password explicitly clears the saved password.
+
         cfg["password"] = str(connect["password"])
         changed = True
     if connect.get("dread_ip"):
@@ -952,11 +952,11 @@ def hub_env_from_connect(
         env["DREAD_HUB_GAME"] = str(connect["game"])
     if connect.get("auto_connect"):
         env["DREAD_HUB_AUTO_CONNECT"] = "1"
-    # Prefer managed portable Python for the Hub client.
+
     managed_py = managed_python_cmd()
     if managed_py:
         env["DREAD_HUB_PYTHON"] = managed_py[0]
-    # Give Electron and Python a real AP folder to import from.
+
     try:
         hub_path = Path(hub_dir) if hub_dir else find_hub_dir() or Path.cwd()
         world = find_world_dir_for_hub(hub_path)
@@ -994,7 +994,7 @@ def hub_env_from_connect(
     return env
 
 
-# Use the bundled .npmrc so Electron's install script can run.
+
 _HUB_NPMRC_BODY = (
     "# Electron's postinstall downloads the platform binary (install.js).\n"
     "# Never skip lifecycle scripts for this Hub app.\n"
@@ -1007,7 +1007,7 @@ _HUB_NPMRC_BODY = (
     "dangerously-allow-all-scripts=true\n"
 )
 
-# Clear npm settings that block Electron's download script.
+
 _NPM_SCRIPT_BLOCK_ENV = (
     "ELECTRON_SKIP_BINARY_DOWNLOAD",
     "npm_config_ignore_scripts",
@@ -1034,12 +1034,12 @@ def ensure_hub_npmrc(hub_dir: Path) -> bool:
         except OSError:
             text = ""
         compact = text.lower().replace(" ", "")
-        # Replace blocked-script settings with the working Hub settings.
+
         if "ignore-scripts=true" in compact:
             npmrc.write_text(_HUB_NPMRC_BODY, encoding="utf-8")
             logger.info("Rewrote Hub .npmrc (was ignore-scripts=true) at %s", npmrc)
             return True
-        # Add missing script settings without changing unrelated ones.
+
         additions = []
         if "ignore-scripts=" not in compact:
             additions.append("ignore-scripts=false")
@@ -1061,7 +1061,7 @@ def npm_install_env(base: Optional[Mapping[str, str]] = None) -> dict:
     merged = prepend_managed_node_path(dict(base or os.environ))
     for key in _NPM_SCRIPT_BLOCK_ENV:
         merged.pop(key, None)
-    # Override a parent .npmrc that disabled install scripts.
+
     merged["npm_config_ignore_scripts"] = "false"
     return merged
 
@@ -1128,7 +1128,7 @@ def ensure_hub_packages(hub_dir: Path, *, force_reinstall_electron: bool = False
     hub = Path(hub_dir)
     repaired = False
 
-    # Reject Node versions that cannot install Electron correctly.
+
     if force_reinstall_electron or not electron_is_healthy(hub) or not hub_deps_installed(hub):
         ensure_node_supports_electron()
 
@@ -1157,7 +1157,7 @@ def ensure_hub_packages(hub_dir: Path, *, force_reinstall_electron: bool = False
             f"{combined.strip() or f'exit {result.returncode}'}"
         )
 
-    # Run Electron's install script if npm skipped it.
+
     if not electron_is_healthy(hub):
         ok, detail = run_electron_install_js(hub)
         if ok:
@@ -1166,7 +1166,7 @@ def ensure_hub_packages(hub_dir: Path, *, force_reinstall_electron: bool = False
         else:
             logger.info("Electron install.js did not restore binary (%s)", detail)
 
-    # Rebuild Electron if its program files are still missing.
+
     if not electron_is_healthy(hub):
         logger.info("Electron binary still missing; installing electron package explicitly...")
         remove_electron_package(hub)
@@ -1195,7 +1195,7 @@ def probe_electron_load(hub_dir: Path, *, env: Optional[Mapping[str, str]] = Non
     if not node:
         return False, "node not found"
     merged = dict(env or os.environ)
-    # Check that the Electron package resolves successfully.
+
     script = (
         "try {"
         "  require('electron');"
@@ -1259,7 +1259,7 @@ def ensure_system_client_python_deps(world_dir: Optional[Path] = None) -> str:
     try:
         from worlds.metroid_bread.hub.ensure_client_deps import ensure_client_deps_or_raise
     except ImportError:
-        # Import from the extracted world folder after unpacking the apworld.
+
         import importlib.util
 
         script = world / "hub/ensure_client_deps.py"
@@ -1290,7 +1290,7 @@ def launch_hub_with_repair(
     wait: bool = True,
 ) -> int:
     """Ensure packages, probe Electron, auto-repair once if needed, then start Hub."""
-    # Reject Node older than 18 before trying to install Electron.
+
     if not electron_is_healthy(hub_dir):
         ensure_node_supports_electron()
 
@@ -1298,7 +1298,7 @@ def launch_hub_with_repair(
 
     ok, probe_out = probe_electron_load(hub_dir, env=env)
     if not ok or not electron_is_healthy(hub_dir):
-        # Check Node again before retrying installation.
+
         ensure_node_supports_electron()
         logger.warning(
             "Electron install looks broken (%s); deleting node_modules/electron and reinstalling...",
@@ -1374,14 +1374,14 @@ def _load_metroid_bread_client_module(world: Optional[Path] = None):
         if spec is None or spec.loader is None:
             continue
         mdc = importlib.util.module_from_spec(spec)
-        # Register the module so dataclasses can find its name.
+
         sys.modules[spec.name] = mdc
         spec.loader.exec_module(mdc)
         return mdc
 
     apworld = find_containing_apworld()
     if apworld is not None:
-        # Try importing from the zip without a real file path.
+
         try:
             return importlib.import_module("worlds.metroid_bread.client.MetroidBreadClient")
         except Exception as exc:
@@ -1406,14 +1406,14 @@ def launch_python_client(args: Sequence[str]) -> None:
     """Fallback: run MetroidBreadClient in-process (used inside launcher subprocess)."""
     import asyncio
 
-    # Prefer extracted files because Items.py reads files from disk.
+
     world = ensure_filesystem_world_dir()
-    # Use the configured AP path before guessing from runtime parent folders.
+
     using_ap_core = False
     try:
         import dread_paths
 
-        # Point world helpers at the newly extracted files.
+
         if world != world_package_dir():
             dread_paths.WORLD_DIR = world.resolve()
             dread_paths.ROOT = dread_paths.WORLD_DIR
@@ -1428,13 +1428,13 @@ def launch_python_client(args: Sequence[str]) -> None:
                 sys.path.remove(path)
             sys.path.insert(0, path)
 
-    # Keep bundled ap_core unchanged; source installs may install packages.
+
     if using_ap_core:
         os.environ.setdefault("SKIP_REQUIREMENTS_UPDATE", "1")
         try:
             ensure_system_client_python_deps(world)
         except RuntimeError as dep_exc:
-            # The launcher's Python may already have the client packages.
+
             try:
                 from worlds.metroid_bread.hub.ensure_client_deps import local_modules_present
 
@@ -1463,7 +1463,7 @@ def launch_python_client(args: Sequence[str]) -> None:
         except RuntimeError as dep_exc:
             logger.warning("ensure_client_deps: %s", dep_exc)
 
-    # Load extracted files first and try zip imports last.
+
     mdc = _load_metroid_bread_client_module(world)
     main = mdc.main
     get_base_parser = mdc.get_base_parser
@@ -1479,7 +1479,7 @@ def launch_python_client(args: Sequence[str]) -> None:
     parser.add_argument("--no-auto-dread", action="store_true")
     parser.add_argument("url", nargs="?", help="archipelago:// connection url")
     parsed = parser.parse_args(list(args))
-    # Use our parser to remove account details from the server address.
+
     connect = parse_launcher_connect_args(args)
     if connect.get("url"):
         parsed.url = connect["url"]
@@ -1505,7 +1505,7 @@ def ensure_portable_node24(log=None) -> Tuple[bool, str]:
 def ensure_portable_python312(log=None, *, require_tkinter: bool = False) -> Tuple[bool, str]:
     """Download managed CPython 3.12 into runtime tools/python-3.12 (Hub client)."""
     from worlds.metroid_bread.hub.ensure_portable_python import install_portable_python312
-    # Keep require_tkinter for older callers even though the wizard uses a browser.
+
     return install_portable_python312(
         managed_python_dir(), log=log, require_tkinter=require_tkinter
     )
@@ -1540,7 +1540,7 @@ def _run_setup_wizard_or_python(
     if choice == "hub":
         return "hub"
 
-    # Honor the user's Kivy choice.
+
     try:
         launch_python_client(args)
     except Exception as kivy_exc:
@@ -1577,7 +1577,7 @@ def launch_hub_or_fallback(args: Sequence[str] = (), *, wait: bool = True) -> st
                     "No filesystem CommonClient.py found for Hub — ensure "
                     "metroid_bread/ap_core is present, or set DREAD_HUB_AP_ROOT."
                 )
-            # Install required client packages before the Hub starts Python.
+
             try:
                 ensure_system_client_python_deps(world_dir)
             except RuntimeError as dep_exc:
@@ -1586,7 +1586,7 @@ def launch_hub_or_fallback(args: Sequence[str] = (), *, wait: bool = True) -> st
                     dep_exc,
                 )
             logger.info("Launching Metroid Bread Client Hub from %s", hub)
-            # After the Hub starts successfully, do not switch to the Python fallback.
+
             launch_hub_with_repair(hub, env=env, wait=wait)
             return "hub"
         except Exception as exc:

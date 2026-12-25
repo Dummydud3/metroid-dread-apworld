@@ -6,16 +6,16 @@ from typing import Dict, Iterable, List, Sequence, Tuple
 
 from worlds.metroid_bread.logic.dread_logic import PROGRESSIVE_EXPAND
 
-# Minimum starting checks needed for item placement to work.
+
 MIN_START_LOCATIONS = 2
 
-# Do not give more starting items than this limit.
+
 MAX_START_KIT = 5
 
-# Each starting item uses one item from the pool; progressive items may repeat.
+
 KitItem = str
 
-# Map logic items to ODR starting-item grants.
+
 ODR_STARTING_ITEMS: Dict[str, Dict[str, int]] = {
     "Morph Ball": {"ITEM_MORPH_BALL": 1},
     "Spider Magnet": {"ITEM_MAGNET_GLOVE": 1},
@@ -39,9 +39,9 @@ ODR_STARTING_ITEMS: Dict[str, Dict[str, int]] = {
     "Gravity Suit": {"ITEM_GRAVITY_SUIT": 1},
     "Spin Boost": {"ITEM_DOUBLE_JUMP": 1},
     "Space Jump": {"ITEM_SPACE_JUMP": 1},
-    # Set main Flash Shift here and adjust chains in odr_starting_items.
+
     "Flash Shift": {"ITEM_GHOST_AURA": 1, "ITEM_UPGRADE_FLASH_SHIFT_CHAIN": 2},
-    # Set Ghost Aura here and chain counts in odr_starting_items.
+
     "Flash Shift Upgrade": {"ITEM_GHOST_AURA": 1},
 }
 
@@ -56,7 +56,7 @@ _SINGLE_CANDIDATES = (
     "Storm Missile",
 )
 
-# Map progressive pool items to the options that enable them.
+
 _PROGRESSIVE_OPTIONS = (
     ("Progressive Beam", "progressive_beams"),
     ("Progressive Charge Beam", "progressive_charge"),
@@ -144,12 +144,12 @@ def odr_starting_items(
 
     if upgrade_copies > 0:
         if vanilla or require_main:
-            # Add chains only; the main Flash Shift item unlocks the ability.
+
             grants["ITEM_UPGRADE_FLASH_SHIFT_CHAIN"] = (
                 grants.get("ITEM_UPGRADE_FLASH_SHIFT_CHAIN", 0) + upgrade_copies * up_amt
             )
         else:
-            # The first progressive upgrade unlocks Ghost Aura and adds chains.
+
             grants["ITEM_GHOST_AURA"] = max(grants.get("ITEM_GHOST_AURA", 0), 1)
             grants["ITEM_UPGRADE_FLASH_SHIFT_CHAIN"] = (
                 grants.get("ITEM_UPGRADE_FLASH_SHIFT_CHAIN", 0) + upgrade_copies * up_amt
@@ -208,16 +208,22 @@ def build_start_kit(
         return f_nodes > b_nodes
 
     kit: List[KitItem] = list(base_kit)[:max_kit]
-    counts = kit_counts(kit)
+    from .item_pool import starting_counts
+    counts = starting_counts(world)
+    for name, amount in kit_counts(kit).items():
+        counts[name] = counts.get(name, 0) + amount
     current = score(counts)
     if current[0] >= min_locations:
         return kit
 
-    pool = candidate_items(world.options)
+    available = world._planned_item_counts()
+    pool = []
+    for name in dict.fromkeys(candidate_items(world.options)):
+        pool.extend([name] * max(0, available.get(name, 0) - counts.get(name, 0)))
     for pool_item in kit:
         if pool_item in pool:
             pool.remove(pool_item)
-    # Make choices repeatable per seed while varying small starting areas.
+
     world.random.shuffle(pool)
 
     def with_items(step: Sequence[KitItem]) -> Dict[str, int]:

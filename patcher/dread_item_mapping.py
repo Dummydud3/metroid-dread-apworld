@@ -5,7 +5,7 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any, Dict, Mapping, MutableMapping, Optional
 
-# Use the tank amounts from Options.py and RDV defaults.
+
 DEFAULT_MISSILE_TANK_AMMO = 2
 DEFAULT_MISSILE_PLUS_TANK_AMMO = 10
 DEFAULT_POWER_BOMB_TANK_AMMO = 1
@@ -70,18 +70,18 @@ def apply_yield_overrides(
         _set_resource_qty(out["resources"], "ITEM_WEAPON_POWER_BOMB_MAX", pb)
         out["caption"] = f"Power Bomb Tank acquired.\nPower Bomb capacity increased by {pb}."
     elif item_name == "Energy Tank":
-        # Grant one ITEM_ENERGY_TANKS item and let IncreaseEnergy add health.
+
         _set_resource_qty(out["resources"], "ITEM_ENERGY_TANKS", 1)
         out["caption"] = f"Energy Tank acquired.\nEnergy capacity increased by {ept}."
     elif item_name == "Energy Part":
-        # Grant one life shard; show the right energy amount for immediate parts.
+
         out["caption"] = f"Energy Part acquired.\nEnergy capacity increased by {part}."
     return out
 
 
-# Map AP items to Dread item IDs and models.
+
 DREAD_ITEM_MAPPING = {
-    # Energy items.
+
     "Energy Tank": {
         "resources": [{"item_id": "ITEM_ENERGY_TANKS", "quantity": 1}],
         "model": "item_energytank",
@@ -95,7 +95,7 @@ DREAD_ITEM_MAPPING = {
         "caption": "Energy Part acquired.\nEnergy capacity increased by 25."
     },
     
-    # Missile items.
+
     "Missile Tank": {
         "resources": [{"item_id": "ITEM_WEAPON_MISSILE_MAX", "quantity": 2}],
         "model": "item_missiletank",
@@ -109,7 +109,7 @@ DREAD_ITEM_MAPPING = {
         "caption": "Missile+ Tank acquired.\nMissile capacity increased by 10."
     },
     
-    # Power Bomb items.
+
     "Power Bomb Tank": {
         "resources": [{"item_id": "ITEM_WEAPON_POWER_BOMB_MAX", "quantity": 1}],
         "model": "item_powerbombtank",
@@ -117,7 +117,7 @@ DREAD_ITEM_MAPPING = {
         "caption": "Power Bomb Tank acquired.\nPower Bomb capacity increased by 1."
     },
     
-    # Beam items.
+
     "Wide Beam": {
         "resources": [{"item_id": "ITEM_WEAPON_WIDE_BEAM", "quantity": 1}],
         "model": "powerup_widebeam",
@@ -137,7 +137,7 @@ DREAD_ITEM_MAPPING = {
         "caption": "Wave Beam acquired."
     },
     
-    # Charge Beam stages.
+
     "Charge Beam": {
         "resources": [{"item_id": "ITEM_WEAPON_CHARGE_BEAM", "quantity": 1}],
         "model": "powerup_chargebeam",
@@ -151,7 +151,7 @@ DREAD_ITEM_MAPPING = {
         "caption": "Diffusion Beam acquired."
     },
     
-    # Special missile items.
+
     "Ice Missile": {
         "resources": [{"item_id": "ITEM_WEAPON_ICE_MISSILE", "quantity": 1}],
         "model": "powerup_icemissile",
@@ -171,7 +171,7 @@ DREAD_ITEM_MAPPING = {
         "caption": "Super Missile acquired."
     },
     
-    # Suit items.
+
     "Varia Suit": {
         "resources": [{"item_id": "ITEM_VARIA_SUIT", "quantity": 1}],
         "model": "powerup_variasuit",
@@ -185,7 +185,7 @@ DREAD_ITEM_MAPPING = {
         "caption": "Gravity Suit acquired."
     },
     
-    # Movement abilities.
+
     "Morph Ball": {
         "resources": [{"item_id": "ITEM_MORPH_BALL", "quantity": 1}],
         "model": "powerup_morphball",
@@ -205,7 +205,7 @@ DREAD_ITEM_MAPPING = {
         "caption": "Speed Booster acquired."
     },
     "Speed Booster Upgrade": {
-        # Each Speed Booster charge upgrade removes 0.25 seconds.
+
         "resources": [{"item_id": "ITEM_UPGRADE_SPEED_BOOST_CHARGE", "quantity": 1}],
         "model": "item_speedboostupgrade",
         "icon": "item_speedboostupgrade",
@@ -230,7 +230,7 @@ DREAD_ITEM_MAPPING = {
         "caption": "Screw Attack acquired."
     },
     
-    # Bomb items.
+
     "Bomb": {
         "resources": [{"item_id": "ITEM_WEAPON_BOMB", "quantity": 1}],
         "model": "powerup_bomb",
@@ -244,7 +244,7 @@ DREAD_ITEM_MAPPING = {
         "caption": "Cross Bomb acquired."
     },
     "Power Bomb": {
-        # The main Power Bomb item includes two starting shots by default.
+
         "resources": [
             {"item_id": "ITEM_WEAPON_POWER_BOMB", "quantity": 1},
             {"item_id": "ITEM_WEAPON_POWER_BOMB_MAX", "quantity": 2},
@@ -254,7 +254,7 @@ DREAD_ITEM_MAPPING = {
         "caption": "Power Bomb acquired.\nPower Bomb capacity increased by 2."
     },
     
-    # Visor and ability items.
+
     "Phantom Cloak": {
         "resources": [{"item_id": "ITEM_OPTIC_CAMOUFLAGE", "quantity": 1}],
         "model": "powerup_opticcamo",
@@ -262,7 +262,7 @@ DREAD_ITEM_MAPPING = {
         "caption": "Phantom Cloak acquired."
     },
     "Flash Shift": {
-        # The main Flash Shift item gives Ghost Aura and two chains by default.
+
         "resources": [
             {"item_id": "ITEM_GHOST_AURA", "quantity": 1},
             {"item_id": "ITEM_UPGRADE_FLASH_SHIFT_CHAIN", "quantity": 2},
@@ -272,21 +272,21 @@ DREAD_ITEM_MAPPING = {
         "caption": "Flash Shift acquired."
     },
     "Flash Shift Upgrade": {
-        # Grant chains here; progressive logic unlocks Ghost Aura when needed.
+
         "resources": [{"item_id": "ITEM_UPGRADE_FLASH_SHIFT_CHAIN", "quantity": 1}],
         "model": "item_flashshiftupgrade",
         "icon": "item_flashshiftupgrade",
         "caption": "Flash Shift Upgrade acquired."
     },
     "Slide": {
-        # Use ITEM_FLOOR_SLIDE, not the unsupported ITEM_SPECIAL_SLIDE.
+
         "resources": [{"item_id": "ITEM_FLOOR_SLIDE", "quantity": 1}],
         "model": "powerup_slide",
         "icon": "powerup_slide",
         "caption": "Slide acquired."
     },
     "Missile Launcher": {
-        # Missile capacity unlocks the launcher; there is no separate launcher item ID.
+
         "resources": [{"item_id": "ITEM_WEAPON_MISSILE_MAX", "quantity": 15}],
         "model": "powerup_missile",
         "icon": "powerup_missile",
@@ -311,7 +311,7 @@ DREAD_ITEM_MAPPING = {
         "caption": "Grapple Beam acquired."
     },
     
-    # Grant progressive items in stages, like ODR and RDV.
+
     "Progressive Charge Beam": {
         "resources": [
             [{"item_id": "ITEM_WEAPON_CHARGE_BEAM", "quantity": 1}],
@@ -367,7 +367,7 @@ DREAD_ITEM_MAPPING = {
         "icon": "powerup_bomb",
         "caption": "Bomb acquired."
     },
-    "Progressive Bombs": {  # Also accept the plural name.
+    "Progressive Bombs": {
         "resources": [
             [{"item_id": "ITEM_WEAPON_BOMB", "quantity": 1}],
             [{"item_id": "ITEM_WEAPON_LINE_BOMB", "quantity": 1}],
@@ -387,13 +387,13 @@ DREAD_ITEM_MAPPING = {
     },
 }
 
-# Use Dread's normal start by default.
+
 DEFAULT_STARTING_LOCATION = {
-    "scenario": "s010_cave",  # Artaria starting locations.
-    "actor": "PRP_CV_SaveStation001_WeightPlate"  # Use the first Artaria Save Station.
+    "scenario": "s010_cave",
+    "actor": "PRP_CV_SaveStation001_WeightPlate"
 }
 
-# Start with no extra items by default.
+
 DEFAULT_STARTING_ITEMS = {}
 
 def normalize_resource_progression(resources) -> list:

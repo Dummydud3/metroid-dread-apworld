@@ -1,0 +1,354 @@
+--- a/source/program/map_hooks.cpp
++++ b/source/program/map_hooks.cpp
+@@ -1,6 +1,7 @@
+ #include "map_hooks.hpp"
+ 
+ #include <algorithm>
++#include <cmath>
+ #include <cstdarg>
+ #include <cstdio>
+ #include <cstring>
+@@ -98,6 +99,12 @@
+ 	/** CMinimapManager* at gameRoot+off. 1.0.0=0x2318; 2.1.0=0x2228 (GetMinimapManager). */
+ 	static ptrdiff_t kMinimapManagerFromGame = 0x2318;
+ 	static constexpr ptrdiff_t kGridFromManager = 0x118;
++	// 1.0.0: the manager changes the selected ID when browsing the world map.
++	// The grid records its own ID when its cells are rebuilt for that selection.
++	static constexpr ptrdiff_t kSelectedScenarioFromManager = 0x110;
++	static constexpr ptrdiff_t kGridOrigin = 0xd63bc0;
++	static constexpr ptrdiff_t kGridScenario = 0xd63bc8;
++	static bool gLoadedGridScenarioSupported = false;
+ 
+ 	// Bright VisitBounds (flag=6 via 0xe3b1b0): hard-faulted under AP multi-area paint.
+ 	// Keep disabled. Vanilla never passes flag=6 into 0xe3b1b0.
+@@ -524,7 +531,10 @@
+ 		return 1;
+ 	}
+ 
++	static int GetLoadedGridScenario(lua_State* L);
++
+ 	static const luaL_Reg luaLibrary[] = {
++		{"GetLoadedGridScenario", GetLoadedGridScenario},
+ 		{"ShowUnvisited", ShowUnvisited},
+ 		{"VisitBounds", VisitBounds},
+ 		{"VisitBoundsSafe", VisitBoundsSafe},
+@@ -636,6 +646,98 @@
+ 		return GetMinimapManagerNative();
+ 	}
+ 
++	static const char* LoadedGridScenario(void* manager) {
++		if (!gLoadedGridScenarioSupported || manager == nullptr) {
++			return nullptr;
++		}
++		const auto address = reinterpret_cast<uintptr_t>(manager);
++		const auto selected = address + kSelectedScenarioFromManager;
++		const auto gridId = address + kGridFromManager + kGridScenario;
++		if (!RangeReadable(selected, sizeof(uintptr_t)) || !RangeReadable(gridId, sizeof(uintptr_t))) {
++			return nullptr;
++		}
++		const auto instance = *reinterpret_cast<const uintptr_t*>(gridId);
++		if (instance == 0 || instance != *reinterpret_cast<const uintptr_t*>(selected) ||
++			!RangeReadable(instance + kStrInstanceChars, sizeof(const char*))) {
++			return nullptr;
++		}
++		const auto name = *reinterpret_cast<const char* const*>(instance + kStrInstanceChars);
++		if (name == nullptr || !RangeReadable(reinterpret_cast<uintptr_t>(name), 24) ||
++			name[0] != 's' || name[1] < '0' || name[1] > '9' ||
++			std::memchr(name, '\0', 24) == nullptr) {
++			return nullptr;
++		}
++		return name;
++	}
++
++	static int GetLoadedGridScenario(lua_State* L) {
++		const char* name = LoadedGridScenario(GetMinimapManagerFromLua(L));
++		if (name == nullptr) {
++			lua_pushnil(L);
++		} else {
++			lua_pushstring(L, name);
++		}
++		return 1;
++	}
++
++	// 1.0.0 retail path used when the minimap publishes MINIMAP:AreaBox[scenario].
++	// The world-map tile normally uses presence of MINIMAP:LastPlayerPos as its
++	// visibility check. Allow a real AreaBox to expose the tile independently.
++	static constexpr ptrdiff_t kAreaBoxDescriptorSlot = 0x1cb2908;
++	static constexpr ptrdiff_t kMinimapSectionNameSlot = 0x1cb2910;
++	static constexpr ptrdiff_t kAreaBoxTypeSlot = 0x1c6b288;
++	static constexpr ptrdiff_t kBlackboardFromGame = 0x968;
++	static constexpr ptrdiff_t kBlackboardWriteLocked = 0xa50;
++	static constexpr ptrdiff_t kWorldMapTileScenario = 0x290;
++	static constexpr ptrdiff_t kWorldMapTileVisible = 0xb5;
++
++	template<class T>
++	static T RetailFunction(ptrdiff_t offset) {
++		return reinterpret_cast<T>(exl::util::modules::GetTargetOffset(offset));
++	}
++
++	static void* RetailObject(ptrdiff_t slot) {
++		return *RetailFunction<void* const*>(slot);
++	}
++
++	static bool HasAreaBox(const CStrId* scenario) {
++		return scenario && scenario->value && RetailFunction<bool (*)(const CStrId*)>(0xb30fc0)(scenario);
++	}
++
++	HOOK_DEFINE_TRAMPOLINE(RefreshWorldMapTile) {
++		static void Callback(uint8_t* tile) {
++			Orig(tile);
++			const auto* scenario = reinterpret_cast<const CStrId*>(tile + kWorldMapTileScenario);
++			if (!tile[kWorldMapTileVisible] && HasAreaBox(scenario)) {
++				RetailFunction<void (*)(void*, bool)>(0x11884b0)(tile, true);
++			}
++		}
++	};
++
++	static const CStrId* WorldRegionScenario(const char* name) {
++		static constexpr const char* names[] = {
++			"s010_cave", "s020_magma", "s030_baselab", "s040_aqua", "s050_forest",
++			"s060_quarantine", "s070_basesanc", "s080_shipyard", "s090_skybase",
++		};
++		// The engine's interned IDs have process lifetime. Keep one ref per region.
++		static CStrId ids[sizeof(names) / sizeof(names[0])]{};
++		for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); ++i) {
++			if (std::strcmp(names[i], name) == 0) {
++				if (ids[i].value == nullptr) {
++					RetailFunction<void (*)(CStrId*, const char*, bool)>(0x3d4)(&ids[i], names[i], true);
++				}
++				return &ids[i];
++			}
++		}
++		return nullptr;
++	}
++
++	static int WorldRegionResult(lua_State* L, bool ok, const char* reason) {
++		lua_pushboolean(L, ok);
++		lua_pushstring(L, reason);
++		return 2;
++	}
++
+ 	enum class IconDefReason : int {
+ 		Ready = 0,
+ 		MgrNil,
+@@ -965,6 +1067,10 @@
+ 	nn::oe::DisplayVersion dispVer;
+ 	nn::oe::GetDisplayVersion(&dispVer);
+ 	const bool is210 = std::strcmp(dispVer.displayVersion, "2.1.0") == 0;
++	gLoadedGridScenarioSupported = std::strcmp(dispVer.displayVersion, "1.0.0") == 0;
++	if (gLoadedGridScenarioSupported) {
++		RefreshWorldMapTile::InstallAtOffset(0xb1b9c0);
++	}
+ 	if (is210) {
+ 		kAabbGetBounds = 0xe7af58;
+ 		kAabbContainsPoint = 0xe7af7c;
+@@ -1019,6 +1125,8 @@
+ 
+ void odr::map::InstallLuaLibrary(lua_State* L) {
+ 	luaL_register(L, "OdrMap", luaLibrary);
++	lua_pushboolean(L, gLoadedGridScenarioSupported ? 1 : 0);
++	lua_setfield(L, -2, "HasLoadedGridScenario");
+ 
+ 	lua_pushboolean(L, 1);
+ 	lua_setfield(L, -2, "HasShowUnvisited");
+@@ -1043,9 +1151,10 @@
+ 	lua_pushboolean(L, 1);
+ 	lua_setfield(L, -2, "HasSetIconGlobal");
+ 
+-	// AreaBox world-map unlock: API registered, writer not shipped yet.
+-	lua_pushboolean(L, 1);
++	lua_pushboolean(L, gLoadedGridScenarioSupported);
+ 	lua_setfield(L, -2, "HasUnlockWorldRegion");
++	lua_pushboolean(L, gLoadedGridScenarioSupported);
++	lua_setfield(L, -2, "HasWorldRegionUnlockWriter");
+ 
+ 	lua_pushboolean(L, 1);
+ 	lua_setfield(L, -2, "HasReadObjectFloat");
+@@ -1204,6 +1313,37 @@
+ 	}
+ 	if (y2 < y1) {
+ 		std::swap(y1, y2);
++	}
++
++	if (gLoadedGridScenarioSupported) {
++		const char* loaded = LoadedGridScenario(manager);
++		if (loaded == nullptr || std::strcmp(loaded, scenario) != 0) {
++			lua_pushboolean(L, 0);
++			lua_pushliteral(L, "wrong-grid");
++			return 2;
++		}
++		const auto origin = reinterpret_cast<uintptr_t>(manager) + kGridFromManager + kGridOrigin;
++		if (!RangeReadable(origin, 2 * sizeof(float)) || !std::isfinite(x1) || !std::isfinite(y1) ||
++			!std::isfinite(x2) || !std::isfinite(y2)) {
++			lua_pushboolean(L, 0);
++			lua_pushliteral(L, "bad-bounds");
++			return 2;
++		}
++		const auto* min = reinterpret_cast<const float*>(origin);
++		if (!std::isfinite(min[0]) || !std::isfinite(min[1])) {
++			lua_pushboolean(L, 0);
++			lua_pushliteral(L, "bad-origin");
++			return 2;
++		}
++		x1 = std::max(x1, min[0]);
++		y1 = std::max(y1, min[1]);
++		x2 = std::min(x2, min[0] + 65000.0f);
++		y2 = std::min(y2, min[1] + 30000.0f);
++		if (!(x1 < x2 && y1 < y2)) {
++			lua_pushboolean(L, 0);
++			lua_pushliteral(L, "empty-bounds");
++			return 2;
++		}
+ 	}
+ 
+ 	// Stack adjusted-vtable → known AABB methods (no BSS 0x1cd04d0 read).
+@@ -1428,38 +1568,59 @@
+ }
+ 
+ int odr::map::UnlockWorldRegion(lua_State* L) {
+-	// Soft-fail stub: proposed API for common.bmssv MINIMAP:AreaBox[scenario].
+-	// Do NOT invent typed blackboard writes — wrong layout crashes save load.
+-	const int nargs = lua_gettop(L);
+-	if (nargs < 1 || !lua_isstring(L, 1)) {
+-		return luaL_error(
+-			L,
+-			"OdrMap.UnlockWorldRegion(scenario[, x1,y1,x2,y2]) expected scenario string"
+-		);
+-	}
+-	const char* scenario = lua_tostring(L, 1);
+-	const bool hasAabb = nargs >= 5;
+-	float x1 = 0.f, y1 = 0.f, x2 = 0.f, y2 = 0.f;
+-	if (hasAabb) {
+-		x1 = static_cast<float>(lua_tonumber(L, 2));
+-		y1 = static_cast<float>(lua_tonumber(L, 3));
+-		x2 = static_cast<float>(lua_tonumber(L, 4));
+-		y2 = static_cast<float>(lua_tonumber(L, 5));
+-		DebugLogFmt(
+-			"[OdrMap] UnlockWorldRegion STUB scen=%s aabb=(%.1f,%.1f)-(%.1f,%.1f) "
+-			"reason=unimplemented-areabox-write",
+-			scenario ? scenario : "?",
+-			x1, y1, x2, y2
+-		);
+-	} else {
+-		DebugLogFmt(
+-			"[OdrMap] UnlockWorldRegion STUB scen=%s reason=unimplemented-areabox-write",
+-			scenario ? scenario : "?"
+-		);
+-	}
+-	lua_pushboolean(L, 0);
+-	lua_pushstring(L, "unimplemented-areabox-write");
+-	return 2;
++	if (!gLoadedGridScenarioSupported) {
++		return WorldRegionResult(L, false, "unsupported-build");
++	}
++	if (lua_gettop(L) != 5 || lua_type(L, 1) != LUA_TSTRING) {
++		return WorldRegionResult(L, false, "expected-scenario-and-four-bounds");
++	}
++	float bounds[4];
++	for (int i = 0; i < 4; ++i) {
++		if (!lua_isnumber(L, i + 2)) {
++			return WorldRegionResult(L, false, "bad-bounds");
++		}
++		bounds[i] = static_cast<float>(lua_tonumber(L, i + 2));
++		if (!std::isfinite(bounds[i]) || std::abs(bounds[i]) > 100000.0f) {
++			return WorldRegionResult(L, false, "bad-bounds");
++		}
++	}
++	if (bounds[0] >= bounds[2] || bounds[1] >= bounds[3]) {
++		return WorldRegionResult(L, false, "bad-bounds");
++	}
++
++	const auto* rootHolder = static_cast<uint8_t* const*>(RetailObject(gOffsets->GameRootIndirect));
++	if (rootHolder == nullptr || *rootHolder == nullptr) {
++		return WorldRegionResult(L, false, "game-not-ready");
++	}
++	uint8_t* root = *rootHolder;
++	const CStrId* scenario = WorldRegionScenario(lua_tostring(L, 1));
++	if (scenario == nullptr) {
++		return WorldRegionResult(L, false, "unknown-scenario");
++	}
++	// The native lookup initializes the indexed descriptor and leaves existing bounds alone.
++	if (HasAreaBox(scenario)) {
++		return WorldRegionResult(L, true, "already-unlocked");
++	}
++	if (root[kBlackboardWriteLocked] != 0) {
++		return WorldRegionResult(L, false, "blackboard-busy");
++	}
++	auto* sectionName = static_cast<const CStrId*>(RetailObject(kMinimapSectionNameSlot));
++	auto* section = RetailFunction<void* (*)(void*, const CStrId*)>(0x10057a0)(
++		root + kBlackboardFromGame, sectionName);
++	if (section == nullptr) {
++		return WorldRegionResult(L, false, "no-minimap-section");
++	}
++	auto* descriptor = static_cast<uint8_t*>(RetailObject(kAreaBoxDescriptorSlot));
++	const void* key = RetailFunction<const void* (*)(void*, const CStrId*)>(0x332068)(
++		descriptor + 0x10, scenario);
++	const struct {
++		const void* type;
++		const float* data;
++	} value{RetailObject(kAreaBoxTypeSlot), bounds};
++	// Use the same typed setter, and therefore the same dirty flags, as vanilla.
++	RetailFunction<void (*)(void*, const void*, const void*)>(0x332544)(section, key, &value);
++	const bool inserted = HasAreaBox(scenario);
++	return WorldRegionResult(L, inserted, inserted ? "unlocked" : "write-not-confirmed");
+ }
+ 
+ int odr::map::IsVisitWriterReady(lua_State* L) {
+--- a/source/program/map_hooks.hpp
++++ b/source/program/map_hooks.hpp
+@@ -23,7 +23,7 @@
+ 	 *   OdrMap.SetIconGlobal(iconId, bool)             -- bIsGlobal (world-map visibility)
+ 	 *   OdrMap.IconDefStatus()                         -- human-readable icon-def readiness
+ 	 *   OdrMap.SetCellsVisited(scenario, cellIndexList) -- stub
+-	 *   OdrMap.UnlockWorldRegion(scenario[, x1,y1,x2,y2]) -- AreaBox unlock stub
++	 *   OdrMap.UnlockWorldRegion(scenario, x1,y1,x2,y2)   -- 1.0.0 world-map unlock
+ 	 *
+ 	 * Dim fill (1.0.0): native AABB apply 0xe3b1b0 with flag=4 — matches all vanilla
+ 	 * call sites. Game.SetMinimapRegionVisible expects a map-region ENTITY name and
+@@ -34,9 +34,8 @@
+ 	 * ContainsPoint@0xe3cad8, then 0xe3ad38 with kVisitBoundsSafeFlag (4 dim default; 6 bright A/B).
+ 	 * Fillmaps / SetMinimapRegionVisited stay bright (flag=6).
+ 	 *
+-	 * UnlockWorldRegion: proposed writer for common.bmssv MINIMAP:AreaBox[scenario]
+-	 * (AABB = BMMAP gridDef inset by cell_size 100). Stub soft-fails until the
+-	 * typed-prop writer is wired — do not invent unsafe blackboard writes.
++	 * UnlockWorldRegion writes MINIMAP:AreaBox[scenario] in the common blackboard.
++	 * It takes the BMMAP grid bounds inset by one cell, as in a vanilla visit.
+ 	 */
+ 	void InstallHooks(const functionOffsets* offsets);
+ 	void InstallLuaLibrary(lua_State* L);
+@@ -62,8 +61,7 @@
+ 
+ 	/**
+ 	 * World-map region selector unlock via MINIMAP:AreaBox[scenario].
+-	 * OdrMap.UnlockWorldRegion(scenario[, x1,y1,x2,y2]) -> ok, reason
+-	 * Stub: soft-fails with unimplemented-areabox-write (no crash, no fake success).
++	 * OdrMap.UnlockWorldRegion(scenario, x1,y1,x2,y2) -> ok, reason
+ 	 */
+ 	int UnlockWorldRegion(lua_State* L);
+ 
+--- a/source/program/main.cpp
++++ b/source/program/main.cpp
+@@ -75,6 +75,22 @@
+         return sendBuffer;
+     });
+ 
++    // Refresh the displayed minimap independently of AP packet arrivals.
++    // This callback already runs on the game thread, including during pause.
++    static unsigned mapRefreshFrames = 0;
++    if (++mapRefreshFrames == 15) {
++        mapRefreshFrames = 0;
++        const int stackTop = lua_gettop(outerLuaState);
++        lua_getglobal(outerLuaState, "RL");
++        if (lua_istable(outerLuaState, -1)) {
++            lua_getfield(outerLuaState, -1, "TickReachableMap");
++            if (lua_isfunction(outerLuaState, -1)) {
++                exefs_lua_pcall(outerLuaState, 0, 0, 0);
++            }
++        }
++        lua_settop(outerLuaState, stackTop);
++    }
++
+     // Register calling update again
+     multiworld_schedule_update(outerLuaState);
+     return 0;

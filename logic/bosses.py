@@ -7,7 +7,7 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 NodeId = Tuple[str, str, str]
 
-# The All Bosses goal option.
+
 GOAL_ALL_BOSSES = 2
 
 Z57_LOCATION_NAME = "Cataris - Above Z-57 Fight - Pickup (Z-57)"
@@ -23,22 +23,22 @@ class BossDef:
 
     key: str
     display_name: str
-    # Fixed event item; none for Z-57 or Raven Beak.
+
     event_item: Optional[str]
-    # RDV node used to confirm the boss fight is finished.
+
     node: NodeId
-    # Optional pickup used by the client to confirm a beaten boss.
+
     check_location: Optional[str] = None
-    # Read the boss spawn group only while its scenario is loaded.
+
     spawn_scenario: Optional[str] = None
     spawn_group: Optional[str] = None
-    # Store the death threshold as at least min_deaths.
+
     min_deaths: int = 1
-    # Optional progress flag readable from any scenario.
+
     progress_prop: Optional[str] = None
 
 
-# Keep a fixed order for the tracker and tests.
+
 ALL_BOSSES: Tuple[BossDef, ...] = (
     BossDef(
         "corpius",

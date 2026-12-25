@@ -14,13 +14,25 @@ class MetroidBreadAccessibility(ItemsAccessibility):
     """Set rules for reachability of your items/locations."""
     default = ItemsAccessibility.option_items
 
+class UnreachableLocations(Choice):
+    """Checks unreachable with the configured full pool: exclude for non-minimal
+    accessibility (minimal keeps them), keep and require minimal, or reject.
+    Excluded pickups become untracked Nothing pickups and are listed in slot data.
+    """
+    display_name = "Unreachable Locations"
+    option_exclude = 0
+    option_keep = 1
+    option_error = 2
+    default = 0
+
+
 LIGHT_REGIONS = (
     "artaria", "burenia", "cataris", "dairon", "elun",
     "ferenia", "ghavoran", "hanubia", "itorash",
 )
 
 
-# Trick and glitch options.
+
 
 class TrickDifficulty(Choice):
     """Base class for trick difficulty levels (Randovania LayoutTrickLevel names)."""
@@ -30,7 +42,7 @@ class TrickDifficulty(Choice):
     option_advanced = 3
     option_expert = 4
     option_ludicrous = 5
-    # Accept older Hub and Seed Manager YAML names.
+
     alias_easy = 2
     alias_medium = 3
     alias_hard = 4
@@ -168,7 +180,7 @@ class ClimbSlopedSurfaces(TrickDifficulty):
     display_name = "Climb Sloped Surfaces"
 
 
-# DNA and goal options.
+
 
 class GameGoal(Choice):
     """How to complete your Metroid Bread slot."""
@@ -210,25 +222,24 @@ class HintAllDNA(DefaultOnToggle):
     display_name = "Hint All Metroid DNA"
 
 
-# Door and transport options.
+
 
 class DoorLockRando(Choice):
-    """Randomize the weapon needed to open eligible doors. Both sides of a door"""
+    """Roll a lock per physical door or one replacement per original door type."""
     display_name = "Door Lock Randomizer"
     option_vanilla = 0
     option_individual_doors = 1
+    option_door_types = 2
     alias_off = 0
     alias_randomized = 1
     default = 0
 
 
 class RandovaniaDoorRando(Toggle):
-    """Place locks with Randovania's Individual Doors algorithm.
+    """Compatibility switch: enables the unified pre-fill door randomizer.
 
-    When on, eligible doors are opened to Power Beam before items are placed,
-    then about 60% of those connections are locked from the inventory that can
-    already reach either side. Uses Doors to Change and Change Doors To.
-    When off, Door Lock Randomizer keeps Bread's current placer.
+    The former post-fill algorithm has been retired. Both switches now use
+    the same physical-door assignments before Archipelago places items.
     """
     display_name = "Randovania Door Rando Algorithm"
     default = 0
@@ -237,8 +248,7 @@ class RandovaniaDoorRando(Toggle):
 class DoorsToChange(OptionSet):
     """Which vanilla door types may be randomized.
 
-    Used when Door Lock Randomizer is Individual Doors, and when Randovania
-    Door Rando Algorithm is on.
+    Applies to both individual doors and global door-type replacements.
     """
     display_name = "Doors to Change"
     valid_keys = sorted(DEFAULT_DOORS_TO_CHANGE)
@@ -246,10 +256,15 @@ class DoorsToChange(OptionSet):
 
 
 class ChangeDoorsTo(OptionSet):
-    """Pool of lock types a randomized door may become."""
+    """Allowed replacement locks. Older presets are restricted to their selected basic locks."""
     display_name = "Change Doors To"
     valid_keys = sorted(DEFAULT_CHANGE_DOORS_TO)
     default = frozenset(DEFAULT_CHANGE_DOORS_TO)
+
+    def __init__(self, value):
+        from .logic.door_rando_db import BASIC_ODR_DOOR_TYPES, patchable_door_types, weakness_odr_types
+        retired = patchable_door_types() - BASIC_ODR_DOOR_TYPES
+        super().__init__([name for name in value if weakness_odr_types().get(name) not in retired])
 
 
 class TransportRando(Choice):
@@ -270,7 +285,7 @@ class StartWithPulseRadar(DefaultOnToggle):
     display_name = "Start With Pulse Radar"
 
 
-# Appearance and combat options.
+
 
 class ShowBossLifebar(DefaultOnToggle):
     display_name = "Show Boss Lifebar"
@@ -424,7 +439,7 @@ class XStartsReleased(Toggle):
     display_name = "X Starts Released"
 
 
-# Ammo and energy amounts.
+
 
 class EnergyPerTank(Range):
     display_name = "Energy Per Tank"
@@ -509,7 +524,7 @@ class FlashShiftUpgradeRequiresMainItem(DefaultOnToggle):
     display_name = "Require Main Item"
 
 
-# Item pool options.
+
 
 class EnergyTanks(Range):
     """Number of Energy Tanks in the item pool."""
@@ -551,7 +566,7 @@ class PowerBombTanks(Range):
     default = 12
 
 
-# Progressive item options.
+
 
 class ProgressiveBeams(Toggle):
     """If enabled, individual beam upgrades (Wide, Plasma, Wave) are replaced with Progressive Beams."""
@@ -589,7 +604,7 @@ class ProgressiveSpin(Toggle):
     default = 1
 
 
-# Logic settings.
+
 
 def _build_starting_location_option():
     """Choice: default (Artaria Intro), random_save_station (any RDV-valid start),"""
@@ -640,29 +655,30 @@ class StartingKitItems(Range):
 @dataclass
 class MetroidBreadOptions(PerGameCommonOptions):
     """Complete options for Metroid Bread with all tricks and glitches"""
-    # Require 90% access before victory, or all checks for 100%.
+
     accessibility: MetroidBreadAccessibility
+    unreachable_locations: UnreachableLocations
     start_inventory_from_pool: StartInventoryPool
     death_link: DeathLink
 
-    # Goal and DNA requirement.
+
     game_goal: GameGoal
     required_dna: RequiredDNA
     dna_placement: DNAPlacement
     hint_all_dna: HintAllDNA
 
-    # Door and transport settings.
+
     door_lock_rando: DoorLockRando
     randovania_door_rando: RandovaniaDoorRando
     doors_to_change: DoorsToChange
     change_doors_to: ChangeDoorsTo
     transport_rando: TransportRando
 
-    # Item pool and starting settings.
+
     include_boss_pickups: IncludeBossPickups
     start_with_pulse_radar: StartWithPulseRadar
 
-    # Appearance and combat settings.
+
     show_boss_lifebar: ShowBossLifebar
     show_enemy_life: ShowEnemyLife
     show_enemy_damage: ShowEnemyDamage
@@ -683,14 +699,14 @@ class MetroidBreadOptions(PerGameCommonOptions):
     warp_requirement: StationWarpRequirement
     warp_reach: StationWarpReach
 
-    # Item pool counts.
+
     energy_tanks: EnergyTanks
     energy_parts: EnergyParts
     missile_tanks: MissileTanks
     missile_plus_tanks: MissilePlusTanks
     power_bomb_tanks: PowerBombTanks
 
-    # Ammo and energy amounts.
+
     energy_per_tank: EnergyPerTank
     starting_missiles: StartingMissiles
     starting_power_bombs: StartingPowerBombs
@@ -704,7 +720,7 @@ class MetroidBreadOptions(PerGameCommonOptions):
     flash_shift_included_ammo: FlashShiftIncludedAmmo
     flash_shift_upgrade_requires_main_item: FlashShiftUpgradeRequiresMainItem
 
-    # Progressive item settings.
+
     progressive_beams: ProgressiveBeams
     progressive_charge: ProgressiveCharge
     progressive_missiles: ProgressiveMissiles
@@ -712,12 +728,12 @@ class MetroidBreadOptions(PerGameCommonOptions):
     progressive_suit: ProgressiveSuit
     progressive_spin: ProgressiveSpin
 
-    # Logic settings.
+
     starting_location: StartingLocation
     starting_kit_items: StartingKitItems
     early_morph_ball: EarlyMorphBall
 
-    # Trick and glitch settings.
+
     knowledge_tricks: KnowledgeTricks
     movement_tricks: MovementTricks
     combat_tricks: CombatTricks
@@ -746,7 +762,7 @@ class MetroidBreadOptions(PerGameCommonOptions):
     climb_sloped_surfaces: ClimbSlopedSurfaces
 
 
-# Group options on the website.
+
 metroid_bread_option_groups = [
     OptionGroup("Goal & DNA", [
         GameGoal,
@@ -787,6 +803,7 @@ metroid_bread_option_groups = [
         EarlyMorphBall,
         StartWithPulseRadar,
         IncludeBossPickups,
+        UnreachableLocations,
     ]),
     OptionGroup("Item Pool", [
         EnergyTanks,

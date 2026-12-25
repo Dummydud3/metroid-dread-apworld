@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import Any, Dict, Iterable, List, Optional, Set, Tuple  # Use Any for slot-data helpers.
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from worlds.metroid_bread.logic import door_rando_db as _door_db
 
@@ -22,10 +22,10 @@ REGION_TO_SCENARIO: Dict[str, str] = {
 
 BASIC_DOOR_TYPES = _door_db.BASIC_ODR_DOOR_TYPES
 
-# Never place Presence doors; ODR cannot add them.
+
 ODR_CANNOT_ADD_DOOR_TYPES = _door_db.ODR_CANNOT_ADD_DOOR_TYPES
 
-# Each shielded door needs two shield IDs in its scenario.
+
 SHIELDED_DOOR_TYPES = frozenset({
     "wide_beam",
     "plasma_beam",
@@ -66,151 +66,149 @@ WEAKNESS_DOOR_TYPE: Dict[str, str] = {
 
 ALL_DOOR_WEAKNESS_NAMES = frozenset(WEAKNESS_DOOR_TYPE)
 
-# Sensors may be replaced, but must not be placed as new doors.
+
 DEFAULT_DOORS_TO_CHANGE = _door_db.header_change_from()
 
-# Allowed new door types exclude Sensor, Phase, and Closed.
+
 DEFAULT_CHANGE_DOORS_TO = _door_db.basic_change_to_weaknesses()
 
-# Map each physical door key to its new weakness.
-PhysicalKey = Tuple[str, str]  # Identify a door by scenario and actor.
+
+PhysicalKey = Tuple[str, str]
 
 
-def _iter_door_docks(parser) -> Iterable[Tuple[NodeId, dict]]:
-    for region_name, region in parser.regions.items():
-        for area_name, area in (region.get("areas") or {}).items():
-            for node_name, node in (area.get("nodes") or {}).items():
-                if node.get("node_type") != "dock":
-                    continue
-                if node.get("dock_type") != "door":
-                    continue
-                yield (region_name, area_name, node_name), node
+def _iter_door_docks(parser):
+
+    for region, data in parser.regions.items():
+        for area, area_data in data["areas"].items():
+            for name, node in area_data["nodes"].items():
+                if node.get("node_type") == "dock":
+                    yield (region, area, name), node
 
 
-def physical_key_for_node(region: str, node: dict) -> Optional[PhysicalKey]:
-    """Return (scenario, actor) only for ODR-patchable Mercury door actors."""
-    if not _door_db.is_patchable_door_source_node(node):
+def physical_key_for_node(region, node):
+    extra = node.get("extra") or {}
+    actor = extra.get("actor_name")
+    if not actor or not _door_db.is_odr_patchable_door_actor(actor, extra.get("actor_def")):
         return None
-    actor = (node.get("extra") or {}).get("actor_name")
     scenario = REGION_TO_SCENARIO.get(region)
-    if not scenario or not actor:
-        return None
-    return (scenario, str(actor))
+    return (scenario, actor) if scenario else None
 
 
-def collect_physical_doors(parser) -> Dict[PhysicalKey, List[Tuple[NodeId, dict]]]:
-    groups: Dict[PhysicalKey, List[Tuple[NodeId, dict]]] = defaultdict(list)
-    for node_id, node in _iter_door_docks(parser):
-        if node.get("exclude_from_dock_rando"):
-            continue
-        key = physical_key_for_node(node_id[0], node)
-        if key is None:
-            continue
-        groups[key].append((node_id, node))
-    return groups
-
-
-def start_frontier_keys(logic, start_inventory) -> Set[PhysicalKey]:
-    """Doors the starting kit can already traverse (keep vanilla for fill)."""
-    reachable = logic.get_reachable_nodes(start_inventory)
-    protected: Set[PhysicalKey] = set()
-    parser = logic.parser
-    for node_id in reachable:
-        region, area, name = node_id
-        try:
-            node = parser.regions[region]["areas"][area]["nodes"][name]
-        except KeyError:
-            continue
-        if node.get("node_type") != "dock" or node.get("dock_type") != "door":
-            continue
-        weakness = node.get("default_dock_weakness") or "Power Beam Door"
-        req = parser._get_dock_weakness_requirement(weakness)
-        if not logic.evaluate_requirement(req, start_inventory):
-            continue
-        conn = node.get("default_connection") or {}
-        dest = (
-            conn.get("region", region),
-            conn.get("area"),
-            conn.get("node"),
-        )
-        if dest[1] is None or dest[2] is None:
-            continue
-        if dest not in reachable:
-            continue
-        key = physical_key_for_node(region, node)
+def collect_physical_doors(parser):
+    groups = defaultdict(list)
+    for nid, node in _iter_door_docks(parser):
+        key = physical_key_for_node(nid[0], node)
         if key:
-            protected.add(key)
-    return protected
+            groups[key].append((nid, node))
+    return dict(groups)
 
 
-def incompatible_weaknesses_for_key(
-    groups: Dict[PhysicalKey, List[Tuple[NodeId, dict]]],
-    key: PhysicalKey,
-) -> Set[str]:
-    """Union of ``incompatible_dock_weaknesses`` on both sides of a physical door."""
-    bans: Set[str] = set()
-    for _nid, node in groups.get(key) or ():
-        bans.update(node.get("incompatible_dock_weaknesses") or [])
-    return bans
+def incompatible_weaknesses_for_key(groups, key):
+    return set().union(*(set(n.get("incompatible_dock_weaknesses") or ()) for _, n in groups[key]))
 
 
-def roll_assignments(
-    logic,
-    rng,
-    *,
-    doors_to_change: Iterable[str],
-    change_doors_to: Iterable[str],
-    mode: str = "individual_doors",
-    start_counts: Optional[Dict[str, int]] = None,
-) -> Dict[PhysicalKey, str]:
-    """Pre-fill unlock assignments for Individual Doors (locks assigned post-fill)."""
-    if mode in ("vanilla", "off", None) or mode == 0:
-        return {}
-
-    from worlds.metroid_bread.logic import DoorRandoAssigner
-
-    result = DoorRandoAssigner.pre_fill_roll(
-        logic,
-        rng,
-        doors_to_change=doors_to_change,
-        change_doors_to=change_doors_to,
-        start_counts=start_counts,
-    )
-    return dict(result.assignments)
-
-
-def apply_assignments(parser, assignments: Dict[PhysicalKey, str]) -> None:
-    """Mutate dock default_dock_weakness in the loaded logic graph."""
-    if not assignments:
-        return
-    for node_id, node in _iter_door_docks(parser):
-        key = physical_key_for_node(node_id[0], node)
-        if key is None or key not in assignments:
+def start_frontier_keys(logic, start_inventory):
+    reached = logic.get_reachable_nodes(start_inventory)
+    result = set()
+    for key, sides in collect_physical_doors(logic.parser).items():
+        if not any(nid in reached for nid, _ in sides):
             continue
-        node["default_dock_weakness"] = assignments[key]
+
+        if any(logic.evaluate_requirement(logic.parser._dock_open_requirement(node), start_inventory)
+               for _, node in sides):
+            result.add(key)
+    return result
 
 
-def assignments_to_door_patches(assignments: Dict[PhysicalKey, str]) -> List[dict]:
-    """Serialize assignments to ODR ``door_patches``, dropping non-patchable actors."""
+def _shield_refs(node):
+    extra = node.get("extra") or {}
+    return {extra.get(field) for field in ("left_shield_entity", "right_shield_entity")} - {None, "", "{EMPTY}"}
+
+
+def _vanilla_shield_counts(parser):
+    shields = defaultdict(set)
+    for nid, node in _iter_door_docks(parser):
+        scenario = REGION_TO_SCENARIO.get(nid[0])
+        shields[scenario].update(_shield_refs(node))
+    return {scenario: len(refs) for scenario, refs in shields.items()}
+
+
+def roll_assignments(logic, rng, *, doors_to_change, change_doors_to,
+                     mode="individual_doors", start_counts=None):
+    if mode in ("vanilla", "off", None, 0):
+        return {}
+    if mode not in ("door_types", "individual_doors", 1, 2):
+        raise ValueError(f"Unknown door randomization mode: {mode}")
+    groups = collect_physical_doors(logic.parser)
+    protected = start_frontier_keys(logic, logic.inventory_from_counts(start_counts or {}))
+    sources = DEFAULT_DOORS_TO_CHANGE.intersection(doors_to_change)
+    targets = sorted(DEFAULT_CHANGE_DOORS_TO.intersection(change_doors_to))
+    if not sources or not targets:
+        return {}
+    used = defaultdict(int, _vanilla_shield_counts(logic.parser))
+    limit = SHIELD_IDS_PER_SCENARIO - SHIELD_BUDGET_MARGIN
+    by_type = mode in ("door_types", 2)
+    replacements = {source: rng.choice(targets) for source in sorted(sources)} if by_type else {}
+    assignments = {}
+
+
+    for key, sides in sorted(groups.items()):
+        if key in protected:
+            continue
+
+        if any(n.get("exclude_from_dock_rando") or n.get("override_default_open_requirement") is not None
+               or n.get("override_default_lock_requirement") is not None for _, n in sides):
+            continue
+        original_types = {n["default_dock_weakness"] for _, n in sides
+                          if n.get("dock_type") == "door" and n["default_dock_weakness"] in sources}
+        if not original_types:
+            continue
+        candidates = targets
+        if by_type:
+            mapped = {replacements[source] for source in original_types}
+            if len(mapped) != 1:
+                continue
+            candidates = sorted(mapped)
+        bans = incompatible_weaknesses_for_key(groups, key)
+        original_shields = set().union(*(_shield_refs(node) for _, node in sides))
+        remaining = used[key[0]] - len(original_shields)
+        choices = [w for w in candidates if w not in bans and
+                   (WEAKNESS_DOOR_TYPE[w] not in SHIELDED_DOOR_TYPES or remaining + 2 <= limit)]
+        if not choices:
+            continue
+        chosen = choices[0] if by_type else rng.choice(choices)
+        assignments[key] = chosen
+        used[key[0]] = remaining + (2 if WEAKNESS_DOOR_TYPE[chosen] in SHIELDED_DOOR_TYPES else 0)
+    return assignments
+
+
+def apply_assignments(parser, assignments, *, allowed_types=BASIC_DOOR_TYPES):
+    groups = collect_physical_doors(parser)
+    for key, weakness in assignments.items():
+        if key not in groups:
+            raise ValueError(f"Door assignment has no verified physical actor: {key}")
+        if WEAKNESS_DOOR_TYPE.get(weakness) not in allowed_types:
+            raise ValueError(f"Unsupported assigned weakness: {weakness}")
+        if any(n.get("override_default_open_requirement") is not None or
+               n.get("override_default_lock_requirement") is not None for _, n in groups[key]):
+            raise ValueError(f"Cannot randomize a bespoke door requirement: {key}")
+        for _, node in groups[key]:
+            node["default_dock_weakness"] = weakness
+
+
+def assignments_to_door_patches(assignments):
     patches = []
     for (scenario, actor), weakness in sorted(assignments.items()):
-        if not _door_db.is_odr_patchable_door_actor(str(actor)):
-            continue
+        if not _door_db.is_odr_patchable_door_actor(actor):
+            raise ValueError(f"Cannot export unverified actor: {scenario}/{actor}")
         door_type = WEAKNESS_DOOR_TYPE.get(weakness)
-        if not door_type or door_type in ODR_CANNOT_ADD_DOOR_TYPES:
-            continue
-        patches.append({
-            "actor": {"scenario": scenario, "actor": actor},
-            "door_type": door_type,
-        })
+        if door_type not in BASIC_DOOR_TYPES:
+            raise ValueError(f"Cannot export unsupported weakness: {weakness}")
+        patches.append({"actor": {"scenario": scenario, "actor": actor}, "door_type": door_type})
     return patches
 
 
-DOOR_TYPE_TO_WEAKNESS: Dict[str, str] = {
-    door_type: weakness
-    for weakness, door_type in WEAKNESS_DOOR_TYPE.items()
-    if door_type not in ("frame", "closed")
-}
+DOOR_TYPE_TO_WEAKNESS = {v: k for k, v in WEAKNESS_DOOR_TYPE.items()}
 
 
 def assignments_from_slot_data(entries: Any) -> Dict[PhysicalKey, str]:
@@ -219,7 +217,7 @@ def assignments_from_slot_data(entries: Any) -> Dict[PhysicalKey, str]:
     if not entries:
         return out
     if isinstance(entries, dict):
-        # Accept a flat door-to-lock map or nested settings.
+
         for key, weakness in entries.items():
             if isinstance(key, str) and "/" in key and isinstance(weakness, str):
                 scenario, actor = key.split("/", 1)
@@ -243,7 +241,7 @@ def apply_assignments_from_slot_data(parser, entries: Any) -> int:
     """Apply serialized door assignments onto a fresh parser. Returns count."""
     assignments = assignments_from_slot_data(entries)
     if not assignments:
-        # Also accept ODR's door_patches format.
+
         if isinstance(entries, list):
             patched = []
             for entry in entries:
@@ -261,113 +259,5 @@ def apply_assignments_from_slot_data(parser, entries: Any) -> int:
             assignments = assignments_from_slot_data(patched)
     if not assignments:
         return 0
-    apply_assignments(parser, assignments)
+    apply_assignments(parser, assignments, allowed_types=_door_db.patchable_door_types())
     return len(assignments)
-
-
-# Use this easy lock to open enough checks near the start.
-SOFT_WEAKNESS = "Power Beam Door"
-# Leave doors already this easy unchanged.
-_ALREADY_SOFT = frozenset({"Power Beam Door", "Access Open"})
-
-
-def _pickup_count_in_nodes(
-    pickup_nodes: Dict[str, NodeId],
-    active: Set[str],
-    reachable: Set[NodeId],
-) -> int:
-    return sum(
-        1
-        for name, node in pickup_nodes.items()
-        if name in active and node in reachable
-    )
-
-
-def score_doors_by_new_checks(
-    logic,
-    assignments: Dict[PhysicalKey, str],
-    *,
-    pickup_nodes: Dict[str, NodeId],
-    active_names: Set[str],
-    inventory_counts: Dict[str, int],
-    goal_node: NodeId,
-    protected: Optional[Set[PhysicalKey]] = None,
-    max_candidates: int = 48,
-) -> List[Tuple[int, PhysicalKey]]:
-    """Score assigned doors by how many extra active pickups become reachable"""
-    if not assignments:
-        return []
-
-    protected = protected or set()
-    inv = logic.inventory_from_counts(dict(inventory_counts))
-    baseline_nodes = logic.get_reachable_nodes(inv)
-    baseline_pickups = _pickup_count_in_nodes(pickup_nodes, active_names, baseline_nodes)
-    baseline_goal = goal_node in baseline_nodes
-
-    candidates = [
-        key for key, weakness in assignments.items()
-        if key not in protected and weakness not in _ALREADY_SOFT
-    ]
-    # Limit the doors scored so generation stays responsive.
-    if len(candidates) > max_candidates:
-        # Use actor-name hashes to choose a repeatable spread of doors.
-        candidates = sorted(candidates, key=lambda k: k[1])[:max_candidates]
-
-    scored: List[Tuple[int, PhysicalKey]] = []
-    parser = logic.parser
-    for key in candidates:
-        apply_assignments(parser, {key: SOFT_WEAKNESS})
-        logic.rebuild_graph()
-        nodes = logic.get_reachable_nodes(inv)
-        pickups = _pickup_count_in_nodes(pickup_nodes, active_names, nodes)
-        goal = goal_node in nodes
-        delta = pickups - baseline_pickups
-        score = delta
-        if goal and not baseline_goal:
-            score += 1000
-        scored.append((score, key))
-        # Restore the original lock before testing the next door.
-        apply_assignments(parser, {key: assignments[key]})
-        logic.rebuild_graph()
-
-    scored.sort(key=lambda pair: (-pair[0], pair[1][0], pair[1][1]))
-    return scored
-
-
-def soften_assignments(
-    assignments: Dict[PhysicalKey, str],
-    keys: Iterable[PhysicalKey],
-    soft_weakness: str = SOFT_WEAKNESS,
-) -> List[PhysicalKey]:
-    """Set the given doors to an easy weakness. Returns keys actually changed."""
-    changed: List[PhysicalKey] = []
-    for key in keys:
-        if key not in assignments:
-            continue
-        if assignments[key] == soft_weakness:
-            continue
-        assignments[key] = soft_weakness
-        changed.append(key)
-    return changed
-
-
-def pick_doors_to_soften(
-    scored: List[Tuple[int, PhysicalKey]],
-    *,
-    top_k: int = 6,
-    assignments: Optional[Dict[PhysicalKey, str]] = None,
-) -> List[PhysicalKey]:
-    """Choose top-K doors to soften for fill repair."""
-    if not scored or top_k <= 0:
-        return []
-    from worlds.metroid_bread.logic.DoorRandoAssigner import LOCK_TIER
-
-    def sort_key(pair: Tuple[int, PhysicalKey]) -> Tuple[int, int, str, str]:
-        score, key = pair
-        weakness = (assignments or {}).get(key, "")
-        tier = LOCK_TIER.get(weakness, 3)
-        return (-score, tier, key[0], key[1])
-
-    positive = [(score, key) for score, key in scored if score > 0]
-    ordered = sorted(positive if positive else scored, key=sort_key)
-    return [key for _score, key in ordered[:top_k]]

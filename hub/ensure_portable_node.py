@@ -124,7 +124,7 @@ def _flatten_extracted_node(extract_root: Path, dest: Path) -> Path:
         shutil.rmtree(dest, ignore_errors=True)
     dest.parent.mkdir(parents=True, exist_ok=True)
     if src == extract_root:
-        # Copy the files when they are already in the expected folder layout.
+
         shutil.copytree(src, dest)
     else:
         shutil.move(str(src), str(dest))
@@ -144,7 +144,7 @@ def find_node_in_dir(root: Path) -> Optional[Path]:
             p = root / rel
             if p.is_file():
                 return p
-    # Handle an extra nested folder.
+
     pattern = "node.exe" if os.name == "nt" else "node"
     for p in root.rglob(pattern):
         if p.is_file() and p.name == pattern:
@@ -261,7 +261,7 @@ def install_portable_node24(
 
 
 if __name__ == "__main__":
-    # Run python ensure_portable_node.py with an optional destination.
+
     dest_arg = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("tools") / "node-v24"
     ok, msg = install_portable_node24(dest_arg)
     print(msg)

@@ -45,16 +45,16 @@ OUT_BCTEX = ASSETS / "icons.bctex"
 OUT_PREVIEW = ASSETS / "ap_logo_cell_preview.png"
 OUT_IN_LOGIC_PREVIEW = ASSETS / "ap_in_logic_question_preview.png"
 
-# Keep sprite rows and columns in sync with dread_map_icon_labels.py.
+
 AP_LOGO_CELL: Tuple[int, int] = (5, 10)
 IN_LOGIC_UNKNOWN_CELL: Tuple[int, int] = (5, 11)
 
 CELL_SIZE = 128
 AP_TEAL = (48, 105, 130, 255)
 AP_LIGHT = (120, 200, 220, 255)
-BC3_BLOCK = 16  # Bytes needed per 4 by 4 block.
+BC3_BLOCK = 16
 
-CellStamp = Tuple[int, int, Image.Image]  # Store the row, column, and RGBA sprite.
+CellStamp = Tuple[int, int, Image.Image]
 
 
 def _find_odr_icons() -> Path:
@@ -121,7 +121,7 @@ def render_ap_cell(logo_path: Path, size: int = CELL_SIZE) -> Image.Image:
     if logo_path.is_file():
         cluster = _crop_ap_cluster(Image.open(logo_path))
     else:
-        # Draw a small teal fallback if the logo file is missing.
+
         cluster = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
         draw = ImageDraw.Draw(cluster)
         cx, cy, r = 32, 32, 10
@@ -138,7 +138,7 @@ def render_ap_cell(logo_path: Path, size: int = CELL_SIZE) -> Image.Image:
     lum = rgb.max(axis=2)
     visible = (alpha > 8) & (lum > 20)
     out = np.zeros_like(arr)
-    # Keep the original logo colors, like the green question-mark sprite.
+
     out[visible] = arr[visible]
     out[visible, 3] = 255
     cluster = Image.fromarray(out, "RGBA")
@@ -155,7 +155,7 @@ def render_in_logic_question_cell(src_path: Path, size: int = CELL_SIZE) -> Imag
         raise FileNotFoundError(f"missing in-logic question art: {src_path}")
     rgba = Image.open(src_path).convert("RGBA")
     arr = np.array(rgba)
-    # Treat the black background outside the logo as transparent.
+
     rgb = arr[:, :, :3].astype(np.int16)
     lum = rgb.max(axis=2)
     alpha = arr[:, :, 3]
@@ -164,7 +164,7 @@ def render_in_logic_question_cell(src_path: Path, size: int = CELL_SIZE) -> Imag
     out[visible] = arr[visible]
     out[visible, 3] = 255
     icon = Image.fromarray(out, "RGBA")
-    # Crop empty edges to keep even padding.
+
     ys, xs = np.where(visible)
     if len(xs) == 0 or len(ys) == 0:
         raise RuntimeError("in-logic question art appears empty")
@@ -179,7 +179,7 @@ def render_in_logic_question_cell(src_path: Path, size: int = CELL_SIZE) -> Imag
 
 def encode_bc3_rgba(img: Image.Image) -> bytes:
     rgba = img.convert("RGBA")
-    # Use dimensions divisible by four for BC3 encoding.
+
     w, h = rgba.size
     pad_w = max(4, (w + 3) // 4 * 4)
     pad_h = max(4, (h + 3) // 4 * 4)
@@ -238,7 +238,7 @@ def paste_cell_bc3(
     base_bx = cell_col * cell_bw
     base_by = cell_row * cell_bh
     if base_bx + cell_bw > bw or base_by + cell_bh > div_round_up(height, 4):
-        return  # This sprite is outside the current image level.
+        return
     expected = cell_bw * cell_bh * BC3_BLOCK
     if len(cell_bc3) < expected:
         raise ValueError(f"cell bc3 too small: {len(cell_bc3)} < {expected}")
@@ -258,7 +258,7 @@ def patch_atlas(src: Path, stamps: Sequence[CellStamp]) -> bytes:
         div_round_up(arr.height, fmt.block_height)
     )
 
-    # Read the original packed image from the DATA block.
+
     blocks = parsed.raw.data.xtx.blocks
     data_blk = next(blk for blk in blocks if blk.block_type == BlockType.DATA.name)
     swizzled_all = bytearray(data_blk.data)
@@ -315,7 +315,7 @@ def main() -> int:
     ASSETS.mkdir(parents=True, exist_ok=True)
     src = _find_odr_icons()
     print(f"[INFO] source atlas: {src}")
-    # Use the logo in assets first, then data/icon.png.
+
     logo_path = ASSETS / "ap_logo_fullcolor.png"
     if not logo_path.is_file():
         logo_path = ROOT.parent.parent / "data" / "icon.png"
@@ -344,7 +344,7 @@ def main() -> int:
     out_bytes = patch_atlas(src, stamps)
     OUT_BCTEX.write_bytes(out_bytes)
 
-    # Check that written sprites contain pixels and unused neighbors remain empty.
+
     parsed = Bctex.parse(out_bytes, target_game=Game.DREAD)
     mip = MedsRawTexture(parsed).textures[0].members[0].mip0()
     bgra = texture2ddecoder.decode_bc3(mip.data, mip.width, mip.height)

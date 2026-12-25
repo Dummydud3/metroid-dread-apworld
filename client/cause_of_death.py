@@ -11,7 +11,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-# Game-over report fields used to find the cause of death.
+
 GAMEOVER_KEYS = (
     "CauseOfDeath",
     "WhichGrab",
@@ -30,7 +30,7 @@ _REPORT_JSON_RE = re.compile(
     r"(\{[^{}]*\"CauseOfDeath\"[^{}]*\})",
     re.IGNORECASE | re.MULTILINE,
 )
-# Accept CauseOfDeath JSON even when no room line is nearby.
+
 _CAUSE_OBJECT_RE = re.compile(
     r"(\{[^{}]*\"CauseOfDeath\"\s*:\s*-?\d+[^{}]*\})",
     re.MULTILINE,
@@ -155,7 +155,7 @@ def candidate_log_dirs(
     if ryujinx_exe is not None:
         add(ryujinx_exe.expanduser().resolve().parent / "Logs")
 
-    # Look for UI settings beside the world package or in tools.
+
     here = Path(__file__).resolve()
     world = here.parents[1]
     for cfg_name in ("dread_client_ui_config.json", "dread_direct_patch_config.json"):
@@ -202,7 +202,7 @@ def find_ryujinx_log_files(
             files.extend(d.glob("*.log"))
         except OSError:
             continue
-    # Remove duplicate paths and check the newest file first.
+
     uniq: Dict[Path, Path] = {}
     for f in files:
         try:

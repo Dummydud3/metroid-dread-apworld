@@ -19,7 +19,7 @@ if str(ROOT) not in sys.path:
 
 OUT_PATH = WORLD_DIR / "logic_database" / "start_sphere0_catalogue.json"
 
-# Use the stress-test settings with every trick disabled.
+
 TRICK_KEYS = (
     "knowledge_tricks",
     "movement_tricks",
@@ -48,7 +48,7 @@ TRICK_KEYS = (
     "ledge_warp",
 )
 
-# Use the world's boss and EMMI location filter.
+
 _BOSS_EMMI_LOCATION_SUBSTR = (
     "Corpius Arena",
     "Kraid Arena",
@@ -63,14 +63,14 @@ _BOSS_EMMI_LOCATION_SUBSTR = (
     "Above Z-57 Fight - Pickup (Z-57)",
 )
 
-# Use the same non-trick defaults as StartKit and DreadLogic.
+
 _OPTION_DEFAULTS: Dict[str, int] = {
     "door_lock_rando": 0,
     "transport_rando": 0,
     "nerf_power_bombs": 0,
-    "game_goal": 0,  # Use Raven Beak without the 100% location filter.
-    "include_boss_pickups": 1,  # Enabled by default.
-    "start_with_pulse_radar": 1,  # Enabled by default.
+    "game_goal": 0,
+    "include_boss_pickups": 1,
+    "start_with_pulse_radar": 1,
     "progressive_beams": 1,
     "progressive_charge": 1,
     "progressive_missiles": 0,
@@ -82,7 +82,7 @@ _OPTION_DEFAULTS: Dict[str, int] = {
     "flash_shift_upgrade_count": 3,
     "flash_shift_included_ammo": 2,
     "flash_shift_upgrade_amount": 1,
-    # Set ammo and energy defaults; zero missiles can trap the intro start.
+
     "starting_missiles": 15,
     "starting_power_bombs": 0,
     "energy_per_tank": 100,
@@ -149,7 +149,7 @@ class _StubWorld:
 
 
 def build_catalogue(*, seed: int = 0) -> Dict[str, Any]:
-    # Avoid importing every AP world and its optional packages.
+
     import types
 
     worlds_dir = ROOT / "worlds"
@@ -186,7 +186,7 @@ def build_catalogue(*, seed: int = 0) -> Dict[str, Any]:
         meets = checks_with_kit >= StartKit.MIN_START_LOCATIONS
         trick_alt = None
         if meets and len(kit) > 0:
-            # Try tricks that open checks without starting items.
+
             trick_alt = find_min_trick_alt(world, 0)
         elif not meets:
             trick_alt = find_min_trick_alt(world, StartKit.MAX_START_KIT)

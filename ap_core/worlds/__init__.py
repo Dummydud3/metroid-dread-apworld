@@ -15,7 +15,7 @@ class AutoWorldRegister:
 
 _DATAPACKAGE_CANDIDATES = (
     "metroid_bread_datapackage.json",
-    # Pre-rename fallback (Metroid Dread → Metroid Bread).
+
     "metroid_dread_datapackage.json",
 )
 

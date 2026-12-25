@@ -5,15 +5,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, FrozenSet, Iterable, Optional, Set, Tuple
 
-# Use the exact event item names from Events.py.
+
 QUIET_ROBE_EVENT = "Event - Quiet Robe"
 ELUN_RELEASE_X_EVENT = "Event - Elun - Release X Parasites"
 
-# Send short event keys in GAME_STATE boss or story fields.
+
 QUIET_ROBE_BOSS_KEY = "quiet_robe"
 ELUN_RELEASE_X_STORY_KEY = "elun_release_x"
 
-# Save flags using the same pattern as AP_BossBeaten.
+
 ELUN_RELEASE_X_BB = "AP_StoryEvent_elun_release_x"
 
 
@@ -23,17 +23,17 @@ class TrackerGateEvent:
 
     key: str
     event_item: str
-    # Reuse an All Bosses detection key when possible.
+
     boss_key: Optional[str] = None
-    # Read the GAME_PROGRESS flag from any scenario when available.
+
     progress_prop: Optional[str] = None
-    # Have Lua save the flag once the event is confirmed.
+
     blackboard_prop: Optional[str] = None
-    # Explain why this event affects the map tracker.
+
     reason: str = ""
 
 
-# Confirm these events from the game, not inventory reachability alone.
+
 TRACKER_GATE_EVENTS: Tuple[TrackerGateEvent, ...] = (
     TrackerGateEvent(
         key=QUIET_ROBE_BOSS_KEY,
@@ -96,7 +96,7 @@ def apply_confirmed_events_to_counts(
     return out
 
 
-# Add other useful events once their detection is reliable.
+
 RECOMMENDED_FUTURE_GATES: Tuple[Tuple[str, str], ...] = (
     (
         "Event - Ghavoran - Ferenia Transport Grapple Box",

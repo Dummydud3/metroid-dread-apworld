@@ -3,7 +3,7 @@
 "use strict";
 
 function normalizeUriPassword(password) {
-  // WebHost uses the text None for empty passwords.
+
   if (password == null) return "";
   let text;
   try {
@@ -46,10 +46,10 @@ function parseConnectServerString(server) {
   } else if (/^http:\/\//i.test(raw)) {
     result.scheme = "http";
   } else if (raw.includes("@")) {
-    // Accept slot:password@host:port without a URL scheme.
+
     forUrl = `ws://${raw}`;
   } else {
-    // Keep only the host and port from a plain server address.
+
     result.server = raw.split("?")[0].split("/")[0];
     return result;
   }
@@ -57,7 +57,7 @@ function parseConnectServerString(server) {
   try {
     const u = new URL(forUrl);
     if (u.hostname) {
-      // Use host and port without account details for --connect.
+
       result.server = u.host;
     }
     const hadUserinfo =
@@ -72,7 +72,7 @@ function parseConnectServerString(server) {
     const room = u.searchParams.get("room");
     if (room) result.room = room;
   } catch (_) {
-    // Remove the URL scheme and path as a last resort.
+
     let fallback = raw
       .replace(/^wss?:\/\//i, "")
       .replace(/^archipelago:\/\//i, "")
@@ -176,7 +176,7 @@ function payloadToText(data) {
 }
 
 function attachSocketHandlers(ws, { onMessage, onError, onClose }) {
-  // Use .on for ws; use onmessage for browser WebSockets.
+
   if (typeof ws.on === "function") {
     ws.on("message", (data) => onMessage({ data: payloadToText(data) }));
     ws.on("error", (err) =>
@@ -224,7 +224,7 @@ function probeRoomInfo(server, opts = {}) {
         try {
           if (ws && (ws.readyState === undefined || ws.readyState <= 1)) ws.close();
         } catch (_) {
-          /* Ignore this optional close error. */
+
         }
         resolve(result);
       };

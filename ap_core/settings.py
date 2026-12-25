@@ -24,7 +24,7 @@ __all__ = [
 
 no_gui = False
 skip_autosave = False
-_world_settings_name_cache: dict[str, str] = {}  # TODO: cache on disk and update when worlds change
+_world_settings_name_cache: dict[str, str] = {}
 _world_settings_name_cache_updated = False
 _lock = Lock()
 
@@ -87,9 +87,9 @@ class Group:
         attr = super().__getattribute__(item)
         if isinstance(attr, Path) and not super().__getattribute__("_dumping"):
             if attr.required and not attr.exists() and not super().__getattribute__("_has_attr"):
-                # if a file is required, and the one from settings does not exist, ask the user to provide it
-                # unless we are dumping the settings, because that would ask for each entry
-                with _lock:  # lock to avoid opening multiple
+
+
+                with _lock:
                     new = None if no_gui else attr.browse()
                     if new is None:
                         raise FileNotFoundError(f"{attr} does not exist, but "
@@ -97,7 +97,7 @@ class Group:
                     setattr(self, item, new)
                     self._changed = True
                     attr = new
-            # resolve the path immediately when accessing it
+
             return attr.__class__(attr.resolve())
         return attr
 
@@ -111,11 +111,11 @@ class Group:
         """Returns resolved type hints for the class"""
         if cls._type_cache is None:
             if not cls.__annotations__ or not isinstance(next(iter(cls.__annotations__.values())), str):
-                # non-str: assume already resolved
+
                 cls._type_cache = cls.__annotations__
             else:
-                # str: build dicts and resolve with eval
-                mod = sys.modules[cls.__module__]  # assume the module wasn't deleted
+
+                mod = sys.modules[cls.__module__]
                 mod_dict = {k: getattr(mod, k) for k in dir(mod)}
                 cls._type_cache = typing.get_type_hints(cls, globalns=mod_dict, localns=cls.__dict__)
         return cls._type_cache
@@ -134,17 +134,17 @@ class Group:
 
         for k in self.__annotations__:
             if not k.startswith("_") and k not in dct:
-                self._changed = True  # key missing from host.yaml
+                self._changed = True
 
         for k, v in dct.items():
-            # don't do getattr to stay lazy with world group init/loading
-            # instead we assign unknown groups as dicts and a later getattr will upcast them
+
+
             attr = self.__dict__[k] if k in self.__dict__ else \
                 self.__class__.__dict__[k] if k in self.__class__.__dict__ else None
             if isinstance(attr, Group):
-                # update group
+
                 if k not in self.__dict__:
-                    attr = attr.__class__()  # make a copy of default
+                    attr = attr.__class__()
                     setattr(self, k, attr)
                 if isinstance(v, dict):
                     attr.update(v)
@@ -152,9 +152,9 @@ class Group:
                     warnings.warn(f"{self.__class__.__name__}.{k} "
                                   f"tried to update Group from {type(v)}")
             elif isinstance(attr, dict):
-                # update dict
+
                 if k not in self.__dict__:
-                    attr = attr.copy()  # make a copy of default
+                    attr = attr.copy()
                     setattr(self, k, attr)
                 if isinstance(v, dict):
                     attr.update(v)
@@ -162,7 +162,7 @@ class Group:
                     warnings.warn(f"{self.__class__.__name__}.{k} "
                                   f"tried to update dict from {type(v)}")
             else:
-                # assign value, try to upcast to type hint
+
                 annotation = self.get_type_hints().get(k, None)
                 candidates = (
                     [] if annotation is None else (
@@ -175,23 +175,23 @@ class Group:
                 for cls in candidates:
                     assert isinstance(cls, type), f"{self.__class__.__name__}.{k}: type {cls} not supported in settings"
                     if v is None and cls is none_type:
-                        # assign None, i.e. from Optional
+
                         setattr(self, k, v)
                         break
                     if cls is bool and isinstance(v, bool):
-                        # assign bool - special handling because issubclass(int, bool) is True
+
                         setattr(self, k, v)
                         break
                     if cls is not bool and issubclass(cls, type(v)):
-                        # upcast, i.e. int -> IntEnum, str -> Path
+
                         setattr(self, k, cls.__call__(v))
                         break
                     if issubclass(cls, (tuple, set)) and isinstance(v, list):
-                        # convert or upcast from list
+
                         setattr(self, k, cls.__call__(v))
                         break
                 else:
-                    # assign scalar and hope for the best
+
                     setattr(self, k, v)
                     if annotation:
                         warnings.warn(f"{self.__class__.__name__}.{k} "
@@ -215,7 +215,7 @@ class Group:
     def _dump_item(cls, name: str | None, attr: object, f: TextIO, level: int) -> None:
         """Write a group, dict or sequence item to f, where attr can be a scalar or a collection"""
 
-        # lazy construction of yaml Dumper to avoid loading Utils early
+
         from Utils import Dumper as BaseDumper
         from yaml import ScalarNode, MappingNode
         if not hasattr(cls, "_dumper"):
@@ -226,11 +226,11 @@ class Group:
                         res: MappingNode = super().represent_mapping(tag, mapping, flow_style)
                         pairs = cast(list[tuple[ScalarNode, Any]], res.value)
                         for k, v in pairs:
-                            k.style = None  # remove quotes from keys
+                            k.style = None
                         return res
 
                     def represent_str(self, data: str) -> ScalarNode:
-                        # default double quote all strings
+
                         return self.represent_scalar("tag:yaml.org,2002:str", data, style='"')
 
                 Dumper.add_representer(str, Dumper.represent_str)
@@ -241,49 +241,49 @@ class Group:
         indent = "  " * level
         start = f"{indent}-\n" if name is None else f"{indent}{name}:\n"
         if isinstance(attr, Group):
-            # handle group
+
             f.write(start)
             attr.dump(f, level=level+1)
         elif isinstance(attr, (list, tuple, set)) and attr:
-            # handle non-empty sequence; empty use one-line [] syntax
+
             f.write(start)
             for value in attr:
                 cls._dump_item(None, value, f, level=level + 1)
         elif isinstance(attr, dict) and attr:
-            # handle non-empty dict; empty use one-line {} syntax
+
             f.write(start)
             for dict_key, value in attr.items():
-                # not dumping doc string here, since there is no way to upcast it after dumping
+
                 assert dict_key is not None, "Key None is reserved for sequences"
                 cls._dump_item(dict_key, value, f, level=level + 1)
         else:
-            # dump scalar or empty sequence or mapping item
+
             line = [_to_builtin(attr)] if name is None else {name: _to_builtin(attr)}
             cls._dump_value(line, f, indent=indent)
 
     def dump(self, f: TextIO, level: int = 0) -> None:
         """Dump Group to stream f at given indentation level"""
-        # There is no easy way to generate extra lines into default yaml output,
-        # so we format part of it by hand using an odd recursion here and in _dump_*.
+
+
 
         self._dumping = True
         try:
-            # fetch class to avoid going through getattr
+
             cls = self.__class__
             type_hints = cls.get_type_hints()
             entries = [e for e in self]
             if not entries:
-                # write empty dict for empty Group with no instance values
+
                 cls._dump_value({}, f, indent="  " * level)
-            # validate group
+
             for name in cls.__annotations__.keys():
                 assert hasattr(cls, name), f"{cls}.{name} is missing a default value"
-            # dump ordered members
+
             for name in entries:
                 attr = cast(object, getattr(self, name))
                 attr_cls = type_hints[name] if name in type_hints else attr.__class__
                 attr_cls_origin = typing.get_origin(attr_cls)
-                # resolve to first type for doc string
+
                 while attr_cls_origin is Union or attr_cls_origin is types.UnionType:
                     attr_cls = typing.get_args(attr_cls)[0]
                     attr_cls_origin = typing.get_origin(attr_cls)
@@ -296,12 +296,12 @@ class Group:
 
 
 class Bool:
-    # can't subclass bool, so we use this and Union or type: ignore
+
     def __bool__(self) -> bool:
         raise NotImplementedError()
 
 
-# Types for generic settings
+
 T = TypeVar("T", bound="Path")
 
 
@@ -325,7 +325,7 @@ def _to_builtin(o: object) -> Any:
 
 
 class Path(str):
-    # paths in host.yaml are str
+
     required: bool = True
     """Marks the file as required and opens a file browser when missing"""
     is_exe: bool = False
@@ -368,7 +368,7 @@ class _LocalPath(str):
 
 
 class FilePath(Path):
-    # path to a file
+
 
     md5s: ClassVar[list[str | bytes]] = []
     """MD5 hashes for default validator."""
@@ -388,7 +388,7 @@ class FilePath(Path):
         if res:
             self.validate(res)
             if self.copy_to:
-                # instead of linking the file, copy it
+
                 dst = self.__class__(self.copy_to).resolve()
                 shutil.copy(res, dst, follow_symlinks=True)
                 res = dst
@@ -405,7 +405,7 @@ class FilePath(Path):
     def _validate_stream_hashes(cls, f: BinaryIO) -> None:
         """Helper to efficiently validate stream against hashes"""
         if not cls.md5s:
-            return  # no hashes to validate against
+            return
 
         pos = f.tell()
         try:
@@ -438,7 +438,7 @@ class FilePath(Path):
 
 
 class FolderPath(Path):
-    # path to a folder
+
 
     def browse(self: T, **kwargs: Any) -> T | None:
         from Utils import open_directory
@@ -487,7 +487,7 @@ class OptionalLocalFolderPath(LocalFolderPath):
 
 
 class SNESRomPath(UserFilePath):
-    # Special UserFilePath that ignores an optional header when validating
+
 
     @classmethod
     def validate(cls, path: str) -> None:
@@ -496,9 +496,9 @@ class SNESRomPath(UserFilePath):
             f.seek(0, os.SEEK_END)
             size = f.tell()
             if size % 1024 == 512:
-                f.seek(512)  # skip header
+                f.seek(512)
             elif size % 1024 == 0:
-                f.seek(0)  # header-less
+                f.seek(0)
             else:
                 raise ValueError(f"Unexpected file size for {path}")
 
@@ -508,14 +508,14 @@ class SNESRomPath(UserFilePath):
                 raise ValueError(f"File hash does not match for {path}")
 
 
-# World-independent setting groups
+
 
 class GeneralOptions(Group):
     class OutputPath(OptionalUserFolderPath):
         """
         Where to place output files
         """
-        # created on demand, so marked as optional
+
 
     output_path: OutputPath = OutputPath("output")
 
@@ -639,7 +639,7 @@ class GeneratorOptions(Group):
 
     class PlayerFilesPath(OptionalUserFolderPath):
         """Folder from which the player yaml files are pulled from"""
-        # created on demand, so marked as optional
+
 
     class Players(int):
         """amount of players, 0 to infer from player files"""
@@ -649,11 +649,11 @@ class GeneratorOptions(Group):
         general weights file, within the stated player_files_path location
         gets used if players is higher than the amount of per-player files found to fill remaining slots
         """
-        # this is special because the path is relative to player_files_path
+
 
     class MetaFilePath(str):
         """Meta file name, within the stated player_files_path location"""
-        # this is special because the path is relative to player_files_path
+
 
     class Spoiler(IntEnum):
         """
@@ -687,7 +687,7 @@ class GeneratorOptions(Group):
         start_inventory -> Move remaining items to start_inventory, generate additional filler items to fill locations.
         """
 
-    enemizer_path: EnemizerPath = EnemizerPath("EnemizerCLI/EnemizerCLI.Core")  # + ".exe" is implied on Windows
+    enemizer_path: EnemizerPath = EnemizerPath("EnemizerCLI/EnemizerCLI.Core")
     player_files_path: PlayerFilesPath = PlayerFilesPath("Players")
     players: Players = Players(0)
     weights_file_path: WeightsFilePath = WeightsFilePath("weights.yaml")
@@ -737,7 +737,7 @@ class BizHawkClientOptions(Group):
     rom_start: RomStart | bool = True
 
 
-# Top-level group with lazy loading of worlds
+
 
 class Settings(Group):
     general_options: GeneralOptions = GeneralOptions()
@@ -750,21 +750,21 @@ class Settings(Group):
 
     def __getattribute__(self, key: str) -> Any:
         if key.startswith("_") or key in self.__class__.__dict__:
-            # not a group or a hard-coded group
+
             pass
         elif key not in dir(self) or isinstance(super().__getattribute__(key), dict):
-            # settings class not loaded yet
+
             if key not in _world_settings_name_cache:
-                # find world that provides the settings class
+
                 _update_cache()
-                # check for missing keys to update _changed
+
                 for world_settings_name in _world_settings_name_cache:
                     if world_settings_name not in dir(self):
                         self._changed = True
             if key not in _world_settings_name_cache:
-                # not a world group
+
                 return super().__getattribute__(key)
-            # directly import world and grab settings class
+
             world_mod, world_cls_name = _world_settings_name_cache[key].rsplit(".", 1)
             try:
                 world = cast(type, getattr(__import__(world_mod, fromlist=[world_cls_name]), world_cls_name))
@@ -780,32 +780,32 @@ class Settings(Group):
                 warnings.warn(f"World {world_cls_name} does not define settings. Please consider upgrading the world.")
                 return super().__getattribute__(key)
             if isinstance(cls_or_name, str):
-                # Try to resolve type. Sadly we can't use get_type_hints, see https://bugs.python.org/issue43463
+
                 cls_name = cls_or_name
-                if "[" in cls_name:  # resolve ClassVar[]
+                if "[" in cls_name:
                     cls_name = cls_name.split("[", 1)[1].rsplit("]", 1)[0]
                 cls = cast(type, getattr(__import__(world_mod, fromlist=[cls_name]), cls_name))
             else:
-                type_args = typing.get_args(cls_or_name)  # resolve ClassVar[]
+                type_args = typing.get_args(cls_or_name)
                 cls = type_args[0] if type_args else cast(type, cls_or_name)
             impl: Group = cast(Group, cls())
             assert isinstance(impl, Group), f"{world_cls_name}.settings has to inherit from settings.Group. " \
                                             "If that's already the case, please avoid recursive partial imports."
-            # above assert fails for recursive partial imports
-            # upcast loaded data to settings class
+
+
             try:
                 dct = super().__getattribute__(key)
                 if isinstance(dct, dict):
                     impl.update(dct)
                 else:
-                    self._changed = True  # key is a class var -> new section
+                    self._changed = True
             except AttributeError:
-                self._changed = True  # key is unknown -> new section
+                self._changed = True
             setattr(self, key, impl)
 
         return super().__getattribute__(key)
 
-    def __init__(self, location: str | None):  # change to PathLike[str] once we drop 3.8?
+    def __init__(self, location: str | None):
         super().__init__()
         if location:
             from Utils import parse_yaml
@@ -821,8 +821,8 @@ class Settings(Group):
                         error_line = " " * ex.problem_mark.column + "^"
                         raise Exception(f"{ex.context} {ex.problem}\n{problem_line}{error_line}")
                     raise ex
-                # TODO: detect if upgrade is required
-                # TODO: once we have a cache for _world_settings_name_cache, detect if any game section is missing
+
+
                 self.update(options or {})
             self._filename = location
 
@@ -839,24 +839,24 @@ class Settings(Group):
             import atexit
             atexit.register(autosave)
 
-    def save(self, location: str | None = None) -> None:  # as above
+    def save(self, location: str | None = None) -> None:
         from Utils import parse_yaml
         location = location or self._filename
         assert location, "No file specified"
-        temp_location = location + ".tmp"  # not using tempfile to test expected file access
-        # remove old temps
+        temp_location = location + ".tmp"
+
         if os.path.exists(temp_location):
             os.unlink(temp_location)
-        # can't use utf-8-sig because it breaks backward compat: pyyaml on Windows with bytes does not strip the BOM
+
         with open(temp_location, "w", encoding="utf-8") as f:
             self.dump(f)
             f.flush()
             if hasattr(os, "fsync"):
                 os.fsync(f.fileno())
-        # validate new file is valid yaml
+
         with open(temp_location, encoding="utf-8") as f:
             parse_yaml(f.read())
-        # replace old with new, try atomic operation first
+
         try:
             os.rename(temp_location, location)
         except (OSError, FileExistsError):
@@ -865,10 +865,10 @@ class Settings(Group):
         self._filename = location
 
     def dump(self, f: TextIO, level: int = 0) -> None:
-        # load all world setting classes
+
         _update_cache()
         for key in _world_settings_name_cache:
-            self.__getattribute__(key)  # load all worlds
+            self.__getattribute__(key)
         super().dump(f, level)
 
     @property
@@ -876,18 +876,18 @@ class Settings(Group):
         return self._filename
 
 
-# host.yaml loader
+
 
 def get_settings() -> Settings:
     """Returns settings from the default host.yaml"""
-    with _lock:  # make sure we only have one instance
+    with _lock:
         res = getattr(get_settings, "_cache", None)
         if not res:
             from Utils import user_path, local_path
             filenames = ("options.yaml", "host.yaml")
             locations: list[str] = []
             if os.path.join(os.getcwd()) != local_path():
-                locations += filenames  # use files from cwd only if it's not the local_path
+                locations += filenames
             locations += [user_path(filename) for filename in filenames]
             for location in locations:
                 try:

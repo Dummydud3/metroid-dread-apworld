@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start the Hub's YAML editor, client, and patcher.
+
 set -euo pipefail
 cd "$(dirname "$0")"
 export SKIP_REQUIREMENTS_UPDATE=1
@@ -16,7 +16,7 @@ if [[ -f "$ENSURE_SCRIPT" ]]; then
   echo "Checking Python client dependencies..."
   echo "Linux: packages install into local venv: $VENV_DIR"
   runner=""
-  # Use the Hub's existing Python environment when available.
+
   if [[ -x "$VENV_DIR/bin/python" ]]; then
     runner="$VENV_DIR/bin/python"
     echo "Using venv Python: $runner"
@@ -50,10 +50,10 @@ if [[ -f "$ENSURE_SCRIPT" ]]; then
   echo
 fi
 
-# Allow Electron's install script to download its program files.
+
 unset ELECTRON_SKIP_BINARY_DOWNLOAD || true
 export npm_config_ignore_scripts=false
-# Create or repair .npmrc to allow Electron's install script.
+
 if [[ ! -f .npmrc ]] || grep -qiE 'ignore-scripts\s*=\s*true' .npmrc 2>/dev/null; then
   printf '%s\n' 'ignore-scripts=false' 'dangerously-allow-all-scripts=true' > .npmrc
 else
@@ -72,7 +72,7 @@ if [[ ! -d node_modules/adm-zip ]]; then
   npm install --no-ignore-scripts
 fi
 
-# Repair missing Electron program files automatically.
+
 need_repair=0
 if [[ ! -f node_modules/electron/path.txt ]]; then
   need_repair=1

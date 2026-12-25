@@ -37,7 +37,7 @@ def synthesize_tracker_item_pool(
     if not isinstance(sources, Mapping) or not sources:
         return None
 
-    # Require a progressive setting before filtering the item list.
+
     progressive_keys = (
         "progressive_beams",
         "progressive_charge",
@@ -110,7 +110,7 @@ def synthesize_tracker_item_pool(
         if "vanilla_flash_shift_behaviour" in sources:
             fs_plan = plan_from_extras(sources)
         else:
-            # Vanilla Flash Shift defaults to one main item and no upgrades.
+
             fs_plan = {"main_count": 1, "upgrade_count": 0}
     except Exception:
         fs_plan = {
@@ -137,7 +137,7 @@ def synthesize_tracker_item_pool(
         pool["Energy Tank"] = energy_tanks
     if energy_parts > 0:
         pool["Energy Part"] = energy_parts
-    # Replace one Missile Tank per extra Flash Shift Upgrade, like create_items.
+
     if up_n > 0:
         missile_tanks = max(0, missile_tanks - up_n)
     if missile_tanks > 0:

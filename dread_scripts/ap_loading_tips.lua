@@ -1,4 +1,4 @@
--- Set loading tips for Continue, New Game, and /tip_force.
+
 
 ApLoadingTips = ApLoadingTips or {
   enabled = true,
@@ -10,23 +10,23 @@ ApLoadingTips = ApLoadingTips or {
   _fallback_loc = "#TIP_000_GENERAL_PARKOUR_000",
   _last_readback = "",
   _forced_writable = false,
-  _forced_dead = true, -- Clear this when reading back the forced tip succeeds.
+  _forced_dead = true,
   _msg_path = "",
   _chrome_secs = 3.0,
   _pending_tip = nil,
-  _deathlink_tip = nil, -- Store TITLE||BODY and restore it when loading after a death.
+  _deathlink_tip = nil,
   _rng_seeded = false,
-  _checks_collected_seen = 0, -- Highest number of unlocked extra tips.
-  _checks_collected_override = nil, -- Optional tip set by the Hub or debug tools.
+  _checks_collected_seen = 0,
+  _checks_collected_override = nil,
 }
 
--- Show connection help before the Hub reports APConnected.
+
 ApLoadingTips.CONNECT_TIP = (
   "{c6}CONNECT CLIENT{c7}||Launch Metroid Bread Client, then press Connect Game "
   .. "while the game is open.{c0}"
 )
 
--- OdrTip has five tip slots, numbered 0 through 4.
+
 ApLoadingTips.GENERIC_TIP_DISPLAY = 5
 
 
@@ -79,7 +79,7 @@ function ApLoadingTips.LoadTipPool()
   if type(ApTipPool) == "table" and #ApTipPool > 0 then
     return ApTipPool
   end
-  -- Use fallback tips if the romfs tip file is missing.
+
   return {
     ApLoadingTips.CONNECT_TIP,
   }
@@ -95,7 +95,7 @@ function ApLoadingTips.LoadSecondaryTipPool()
   return {}
 end
 
--- Count collected checks from the saved pickup flags.
+
 function ApLoadingTips.CountCollectedChecks()
   local override = tonumber(ApLoadingTips._checks_collected_override)
   if override ~= nil and override >= 0 then
@@ -122,7 +122,7 @@ function ApLoadingTips.CountCollectedChecks()
       end
     end
   end
-  -- Keep the highest count so loading cannot briefly remove tips.
+
   local prev = tonumber(ApLoadingTips._checks_collected_seen) or 0
   if n > prev then
     ApLoadingTips._checks_collected_seen = n
@@ -132,7 +132,7 @@ function ApLoadingTips.CountCollectedChecks()
   return n
 end
 
--- Add one extra tip per collected check, up to the number available.
+
 function ApLoadingTips.BuildActiveGenericPool()
   local base = ApLoadingTips.LoadTipPool()
   local secondary = ApLoadingTips.LoadSecondaryTipPool()
@@ -160,10 +160,10 @@ function ApLoadingTips.BuildActiveGenericPool()
   return active
 end
 
--- Increase the unlocked tip count when a check is collected.
+
 function ApLoadingTips.NotifyCheckCollected(locationIdentifier)
   local prev = tonumber(ApLoadingTips._checks_collected_seen) or 0
-  -- Recount pickups when the Hub's item mapping is ready.
+
   local n = ApLoadingTips.CountCollectedChecks()
   if n <= prev then
     n = prev + 1
@@ -196,7 +196,7 @@ local function ap_seed_rng()
     end
   end
   math.randomseed(seed % 2147483646 + 1)
-  -- Discard a few random values before choosing tips.
+
   math.random()
   math.random()
   ApLoadingTips._rng_seeded = true
@@ -214,7 +214,7 @@ local function ap_shuffle_copy(list)
   return out
 end
 
--- Use early connection tips here; death tips have their own handler.
+
 function ApLoadingTips.PrepareConnectTip(reason)
   if not odr_tip_live() or type(OdrTip.SetTipText) ~= "function" then
     return false
@@ -231,7 +231,7 @@ function ApLoadingTips.PrepareConnectTip(reason)
   return true
 end
 
--- Shuffle unlocked tips into the OdrTip slots.
+
 function ApLoadingTips.PrepareGenericCarousel(reason)
   if not odr_tip_live() or type(OdrTip.SetTipText) ~= "function" then
     return false
@@ -280,7 +280,7 @@ function ApLoadingTips.PrepareGenericCarousel(reason)
   return true
 end
 
--- Check and set the forced tip; OdrTip should return the same value.
+
 function ApLoadingTips.ApplyForcedTooltip(want)
   want = want or ApLoadingTips._fallback_loc
   local odr = odr_tip_live()
@@ -333,7 +333,7 @@ function ApLoadingTips.ApplyForcedTooltip(want)
   return ApLoadingTips._last_readback or ""
 end
 
--- Refresh OdrTip without changing the tip list.
+
 function ApLoadingTips.ArmCarouselRefresh(reason)
   if not odr_tip_live() then
     return false
@@ -361,29 +361,29 @@ function ApLoadingTips.ArmCarouselRefresh(reason)
   return armed
 end
 
--- Set the forced tip without showing or hiding the loading screen.
+
 function ApLoadingTips.ForceNextTip(reason)
   if not ApLoadingTips.enabled then
     return false
   end
   reason = reason or "ForceNextTip"
 
-  -- Show the death tip first when continuing after a death.
+
   if ApLoadingTips._deathlink_tip ~= nil and ApLoadingTips._deathlink_tip ~= "" then
     pcall(ApLoadingTips.ApplyDeathLinkTipPin, reason)
-  -- Show connection help next if the Hub has not connected yet.
+
   elseif not ApLoadingTips.ClientConnected() then
     pcall(ApLoadingTips.PrepareConnectTip, reason)
-  -- Otherwise shuffle normal AP loading tips.
+
   else
     pcall(ApLoadingTips.PrepareGenericCarousel, reason)
   end
 
-  -- Skip repeated forced-tip calls when OdrTip is unavailable.
+
   if not odr_tip_live() and (ApLoadingTips._forced_dead or ApLoadingTips._forced_writable == false) then
     return false
   end
-  -- Set the forced tip before requesting a refresh.
+
   local got = ApLoadingTips.ApplyForcedTooltip(nil)
   if odr_tip_live() then
     pcall(ApLoadingTips.ArmCarouselRefresh, reason)
@@ -404,7 +404,7 @@ function ApLoadingTips.ForceNextTip(reason)
   return false
 end
 
--- Remember the death tip for checkpoint loads.
+
 function ApLoadingTips.ArmDeathLinkTip(tip)
   tip = tip ~= nil and tostring(tip) or ""
   if tip == "" then
@@ -420,7 +420,7 @@ function ApLoadingTips.ClearDeathLinkTip()
   ApLoadingTips._deathlink_tip = nil
 end
 
--- Restore tip 0 and a count of one before forcing the next tip.
+
 function ApLoadingTips.ApplyDeathLinkTipPin(reason)
   local tip = ApLoadingTips._deathlink_tip
   if tip == nil or tip == "" then
@@ -443,7 +443,7 @@ function ApLoadingTips.ApplyDeathLinkTipPin(reason)
       .. " reason="
       .. tostring(reason or "?")
   )
-  -- Clear the saved tip after one checkpoint load.
+
   ApLoadingTips._deathlink_tip = nil
   return ok
 end
@@ -452,7 +452,7 @@ function ApLoadingTips.ClearArm()
   ApLoadingTips._armed = false
 end
 
--- Try plain text because ShowMessage may not display TIP_* keys.
+
 function ApLoadingTips.ShowTipMessage(tip_loc)
   tip_loc = tip_loc or ApLoadingTips._fallback_loc
   if type(tip_loc) ~= "string" then
@@ -464,7 +464,7 @@ function ApLoadingTips.ShowTipMessage(tip_loc)
   end
   ApLoadingTips._msg_path = "none"
 
-  -- Use visible plain text instead of a tip key.
+
   local raw = (
     "AP TIP FORCE|"
     .. "PARKOUR: vault over one-block terrain while running.|"
@@ -477,7 +477,7 @@ function ApLoadingTips.ShowTipMessage(tip_loc)
     return false
   end
 
-  -- Try the four-argument form used by item popups.
+
   local ok, err = pcall(GUI.ShowMessage, raw, true, "", false)
   log("ShowTipMessage raw4 ok=" .. tostring(ok) .. " err=" .. tostring(err))
   if ok then
@@ -485,7 +485,7 @@ function ApLoadingTips.ShowTipMessage(tip_loc)
     return true
   end
 
-  -- Try the three-argument form used by ap_warp.
+
   ok, err = pcall(GUI.ShowMessage, raw, true, "")
   log("ShowTipMessage raw3 ok=" .. tostring(ok) .. " err=" .. tostring(err))
   if ok then
@@ -493,15 +493,15 @@ function ApLoadingTips.ShowTipMessage(tip_loc)
     return true
   end
 
-  -- Try the tip key, though the text bank may not support it.
+
   ok, err = pcall(GUI.ShowMessage, keyed, true, "", false)
   log("ShowTipMessage key4 " .. keyed .. " ok=" .. tostring(ok) .. " err=" .. tostring(err))
   if ok then
     ApLoadingTips._msg_path = "ShowMessage-key4"
-    -- Also schedule a HUD message in case the key shows nothing.
+
   end
 
-  -- Show a short message on the icon HUD.
+
   local hud_ok = ApLoadingTips.ShowHudToast(
     "AP TIP: PARKOUR vault over 1-block terrain (" .. keyed .. ")"
   )
@@ -527,7 +527,7 @@ function ApLoadingTips.ShowHudToast(text)
     return false
   end
 
-  -- Reuse the label or create one.
+
   local label = nil
   if type(hud.FindChild) == "function" then
     local ok_f, child = pcall(hud.FindChild, hud, "ApTipForceLabel")
@@ -592,7 +592,7 @@ function ApLoadingTips.ShowHudToast(text)
   if type(GUI.SetProperties) == "function" then
     pcall(GUI.SetProperties, label, { Visible = true, Enabled = true })
   end
-  -- Clear the label after a few seconds.
+
   if Game and Game.AddSF then
     pcall(Game.AddSF, 6.0, "ApLoadingTips.ClearHudToast", "")
   end
@@ -613,7 +613,7 @@ function ApLoadingTips.ClearHudToast()
   end
 end
 
--- Run CHADO later so it cannot block a Remote Lua reply.
+
 function ApLoadingTips.ProbeChromeShow()
   local seconds = tonumber(ApLoadingTips._chrome_secs) or 3.0
   local show_status = "skipped-chrome"
@@ -655,7 +655,7 @@ function ApLoadingTips.ProbeChromeShow()
   return show_status
 end
 
--- Check the tip, schedule the message, and return immediately.
+
 function ApLoadingTips.ProbeShow(tip_id, seconds, also_message)
   tip_id = tip_id or ApLoadingTips._fallback_loc
   seconds = tonumber(seconds) or 3.0
@@ -687,7 +687,7 @@ function ApLoadingTips.ProbeShow(tip_id, seconds, also_message)
         log("ProbeShow AddSF msg err=" .. tostring(err_sf))
       end
     else
-      -- Call directly only if scheduling fails; it may block EXEC.
+
       local okm = ApLoadingTips.ShowTipMessage(tip_id)
       msg = okm and "inline" or "inline-fail"
     end
@@ -742,7 +742,7 @@ function ApLoadingTips.ProbeHide()
   ApLoadingTips.ProbeHideNative()
 end
 
--- Set the forced tip before calling the original game function.
+
 local function wrap_game_fn(name, reason)
   if type(Game) ~= "table" or type(Game[name]) ~= "function" then
     return false
@@ -771,7 +771,7 @@ local function wrap_on_load_scenario()
   local orig = guicallbacks.OnLoadScenarioRequest
   ApLoadingTips._orig["OnLoadScenarioRequest"] = orig
   guicallbacks.OnLoadScenarioRequest = function(...)
-    -- Show the loading screen before refreshing its tip.
+
     orig(...)
     pcall(ApLoadingTips.ForceNextTip, "OnLoadScenarioRequest")
   end
@@ -779,7 +779,7 @@ local function wrap_on_load_scenario()
   return true
 end
 
--- Remove older wrappers before installing these.
+
 function ApLoadingTips.UninstallLoadWraps()
   local restored = 0
   if type(loadingscreen) == "table" then
@@ -827,7 +827,7 @@ function ApLoadingTips.UninstallLoadWraps()
   return restored
 end
 
--- Override the tip caption with OdrTip 0.5.0 or newer.
+
 function ApLoadingTips.SetTipText(indexOrKey, text)
   if type(OdrTip) ~= "table" then
     log("SetTipText: OdrTip missing")
@@ -856,7 +856,7 @@ function ApLoadingTips.SetTipText(indexOrKey, text)
   return ok and true or false, reason
 end
 
--- Read tip text and its key or failure reason.
+
 function ApLoadingTips.GetTipText(indexOrKey)
   if type(OdrTip) ~= "table" or type(OdrTip.GetTipText) ~= "function" then
     return nil, "no-odrtip"
@@ -864,7 +864,7 @@ function ApLoadingTips.GetTipText(indexOrKey)
   return OdrTip.GetTipText(indexOrKey)
 end
 
--- Choose the display order of tip IDs 0 through 4.
+
 function ApLoadingTips.SetTipOrder(order)
   if type(OdrTip) ~= "table" or type(OdrTip.SetTipOrder) ~= "function" then
     log("SetTipOrder: OdrTip.SetTipOrder missing ver=" .. tostring(OdrTip and OdrTip.Version))
@@ -900,7 +900,7 @@ function ApLoadingTips.GetTipOrder()
   return OdrTip.GetTipOrder()
 end
 
--- Set the number of displayed tips from one to five.
+
 function ApLoadingTips.SetTipCount(n)
   if type(OdrTip) ~= "table" or type(OdrTip.SetTipCount) ~= "function" then
     log("SetTipCount: OdrTip.SetTipCount missing ver=" .. tostring(OdrTip and OdrTip.Version))
@@ -925,7 +925,7 @@ function ApLoadingTips.GetTipCount()
   return OdrTip.GetTipCount()
 end
 
--- Add tip helpers to RL when it exists.
+
 function ApLoadingTips.InstallRemoteTipHelper()
   if type(RL) ~= "table" then
     return false
@@ -955,7 +955,7 @@ function ApLoadingTips.InstallRemoteTipHelper()
 end
 
 function ApLoadingTips.Install()
-  -- Remove old wrappers and add the new loading hooks.
+
   local restored = ApLoadingTips.UninstallLoadWraps()
   ApLoadingTips.did_install = true
   ApLoadingTips.wrap_count = 0
@@ -972,7 +972,7 @@ function ApLoadingTips.Install()
   wrap_game_fn("LoadProfile", "LoadProfile")
   wrap_on_load_scenario()
 
-  -- Fill the forced-tip slot before Continue starts loading.
+
   local pinned = false
   if odr_tip_live() then
     pinned = ApLoadingTips.ForceNextTip("Install")

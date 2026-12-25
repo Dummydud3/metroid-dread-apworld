@@ -1,6 +1,6 @@
--- Disabled experimental health floor on arrival and while saving.
--- DeathLink can otherwise leave a checkpoint with zero health.
--- Raise health only if every readable value is below 1.
+
+
+
 
 ApMinLife = ApMinLife or {}
 
@@ -12,7 +12,7 @@ local function log_floor(reason, lowest)
   if RL == nil or type(RL.SendApLog) ~= "function" then
     return
   end
-  -- Keep AP_LIFE logs hidden unless debug logging is on.
+
   pcall(
     RL.SendApLog,
     "AP_LIFE: floor "
@@ -70,7 +70,7 @@ function ApMinLife.ReadCopies()
   return copies
 end
 
--- True when all readable health values needed raising to FLOOR.
+
 function ApMinLife.Clamp(reason)
   if not ApMinLife.ENABLED then
     return false
@@ -198,8 +198,8 @@ function ApMinLife.InControl()
 end
 
 function ApMinLife.BeginEnterGuard()
-  -- Arrival cutscenes keep controls disabled after loading.
-  -- Limit the guard so a later DeathLink can still kill the player.
+
+
   ApMinLife._enterTicks = 80
 end
 
@@ -290,7 +290,7 @@ local function wrap_save(name)
       return orig(...)
     end
     local kind = select(1, ...)
-    -- Raise health before saving so the snapshot cannot store zero.
+
     local raised = ApMinLife.Clamp("pre-" .. name)
     local r1, r2, r3, r4 = orig(...)
     if ApMinLife.Clamp("post-" .. name) then
@@ -329,9 +329,9 @@ local function wrap_scenario(name, before, after, begin_guard)
 end
 
 function ApMinLife._PollBody()
-  -- Keep health at least 1 during saving and arrival cutscenes.
-  -- This prevents a snapshot from storing zero during the animation.
-  -- Update the save slot after the arrival point is set.
+
+
+
   if ApMinLife.Protecting() then
     ApMinLife.Clamp("protect")
     return

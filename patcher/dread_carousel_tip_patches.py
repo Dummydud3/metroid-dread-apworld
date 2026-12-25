@@ -6,12 +6,12 @@ import os
 from pathlib import Path
 from typing import Dict, Mapping, Optional
 
-# Set False to disable this without an environment setting.
+
 CAROUSEL_TIP_TEXT_PATCHES_ENABLED = True
 
 _ENV_FLAG = "METROID_BREAD_CAROUSEL_TIP_PATCHES"
 
-# Use the normal TIP keys again in text context 4.
+
 CAROUSEL_TIP_KEYS = (
     "TIP_000_GENERAL_PARKOUR_000",
     "TIP_001_GENERAL_WALL_JUMP_000",
@@ -20,7 +20,7 @@ CAROUSEL_TIP_KEYS = (
     "TIP_004_GENERAL_DASH_MELEE_000",
 )
 
-# Use the same language files as ODR's text patcher.
+
 _ALL_TEXT_FILES = (
     "eu_dutch.txt",
     "eu_french.txt",

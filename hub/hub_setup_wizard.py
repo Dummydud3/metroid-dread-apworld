@@ -18,7 +18,7 @@ logger = logging.getLogger("MetroidBread.HubSetupWizard")
 
 LogFn = Callable[[str], None]
 
-# Reuse version checks instead of starting probes on every browser poll.
+
 _CHECKLIST_CACHE_TTL_S = 2.0
 _checklist_cache_mono: float = 0.0
 _checklist_cache_rows: Optional[List[Tuple[str, bool, str]]] = None
@@ -366,7 +366,7 @@ class _WizardState:
             return
         with self.lock:
             self.log_lines.append(line)
-            # Limit the log text sent with status updates.
+
             if len(self.log_lines) > 400:
                 self.log_lines = self.log_lines[-300:]
 
@@ -588,7 +588,7 @@ def _dispatch_action(
         if not hub_ready_for_launch():
             return False, "not_ready", {}
 
-        # Finish this request before reporting the user's choice.
+
         state.set_busy(True)
         try:
             hub = helpers["find_hub_dir"]()
@@ -657,7 +657,7 @@ def run_setup_wizard(
         state.append_log(f"Reason: {state.reason}")
 
     handler = _make_handler(state, helpers)
-    # Listen only on localhost and let the system choose a free port.
+
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     host, port = server.server_address[:2]
     url = f"http://{host}:{port}/"
@@ -668,7 +668,7 @@ def run_setup_wizard(
 
     opened = False
     try:
-        # Open a new window so it can close after setup.
+
         opened = bool(webbrowser.open(url, new=1))
     except Exception as exc:
         logger.warning("webbrowser.open failed: %s", exc)
@@ -680,13 +680,13 @@ def run_setup_wizard(
             f"Open this URL in your browser to continue setup:\n\n{url}",
         )
     else:
-        # Print the link for users running from a console.
+
         print(f"Metroid Bread Hub Setup Wizard: {url}", file=sys.stderr, flush=True)
 
-    # Wait until the user chooses Hub or Kivy, or stops the process.
+
     state.done_event.wait()
     choice = state.choice or "python"
-    # Give the browser time to receive the result and close.
+
     time.sleep(1.5)
 
     def _shutdown() -> None:
@@ -699,7 +699,7 @@ def run_setup_wizard(
         except Exception:
             pass
 
-    # Stop the server from another thread so waiting calls can finish.
+
     threading.Thread(target=_shutdown, daemon=True).start()
     thread.join(timeout=5.0)
     return choice

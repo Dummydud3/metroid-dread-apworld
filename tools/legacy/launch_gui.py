@@ -10,7 +10,7 @@ import os
 
 
 
-# Require Python 3.10 or newer.
+
 
 if sys.version_info < (3, 10):
 
@@ -20,7 +20,7 @@ if sys.version_info < (3, 10):
 
 
 
-# Check that tkinter is installed.
+
 
 try:
 
@@ -38,7 +38,7 @@ except ImportError:
 
 
 
-# Check PyYAML and install it if missing.
+
 
 try:
 
@@ -56,13 +56,13 @@ except ImportError:
 
 
 
-# Use the script folder as the working folder.
+
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
 
 
-# Load and start the GUI.
+
 
 from DreadSeedManager import main
 

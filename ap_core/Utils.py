@@ -136,21 +136,21 @@ def local_path(*path: str) -> str:
         pass
     elif is_frozen():
         if hasattr(sys, "_MEIPASS"):
-            # we are running in a PyInstaller bundle
+
             local_path.cached_path = sys._MEIPASS  # pylint: disable=protected-access,no-member
         else:
-            # cx_Freeze
+
             local_path.cached_path = os.path.dirname(os.path.abspath(sys.argv[0]))
     else:
         import __main__
         if globals().get("__file__") and os.path.isfile(__file__):
-            # we are running in a normal Python environment
+
             local_path.cached_path = os.path.dirname(os.path.abspath(__file__))
         elif hasattr(__main__, "__file__") and os.path.isfile(__main__.__file__):
-            # we are running in a normal Python environment, but AP was imported weirdly
+
             local_path.cached_path = os.path.dirname(os.path.abspath(__main__.__file__))
         else:
-            # pray
+
             local_path.cached_path = os.path.abspath(".")
 
     return os.path.join(local_path.cached_path, *path)
@@ -175,8 +175,8 @@ def home_path(*path: str) -> str:
         home_path.cached_path = platformdirs.user_data_dir("Archipelago", False)
         os.makedirs(home_path.cached_path, 0o700, exist_ok=True)
     else:
-        # not implemented
-        home_path.cached_path = local_path()  # this will generate the same exceptions we got previously
+
+        home_path.cached_path = local_path()
 
     return os.path.join(home_path.cached_path, *path)
 
@@ -189,7 +189,7 @@ def user_path(*path: str) -> str:
         user_path.cached_path = local_path()
     else:
         user_path.cached_path = home_path()
-        # populate home from local
+
         if user_path.cached_path != local_path():
             import filecmp
             if not os.path.exists(user_path("manifest.json")) or \
@@ -238,11 +238,11 @@ def open_file(filename: typing.Union[str, "pathlib.Path"]) -> None:
         env = os.environ
         if "LD_LIBRARY_PATH" in env:
             env = env.copy()
-            del env["LD_LIBRARY_PATH"]  # exe is a system binary, so reset LD_LIBRARY_PATH
+            del env["LD_LIBRARY_PATH"]
         subprocess.call([open_command, filename], env=env)
 
 
-# from https://gist.github.com/pypt/94d747fe5180851196eb#gistcomment-4015118 with some changes
+
 class UniqueKeyLoader(SafeLoader):
     def construct_mapping(self, node, deep=False):
         mapping = set()
@@ -262,7 +262,7 @@ parse_yaml = functools.partial(load, Loader=UniqueKeyLoader)
 parse_yamls = functools.partial(load_all, Loader=UniqueKeyLoader)
 unsafe_parse_yaml = functools.partial(load, Loader=UnsafeLoader)
 
-del load, load_all  # should not be used. don't leak their names
+del load, load_all
 
 
 def get_cert_none_ssl_context():
@@ -280,7 +280,7 @@ def get_public_ipv4() -> str:
     try:
         ip = socket.gethostbyname(socket.gethostname())
     except socket.gaierror:
-        # if hostname or resolvconf is not set up properly, this may fail
+
         warnings.warn("Could not resolve own hostname, falling back to 127.0.0.1")
         ip = "127.0.0.1"
 
@@ -288,12 +288,12 @@ def get_public_ipv4() -> str:
     try:
         ip = urllib.request.urlopen("https://checkip.amazonaws.com/", context=ctx, timeout=10).read().decode("utf8").strip()
     except Exception as e:
-        # noinspection PyBroadException
+
         try:
             ip = urllib.request.urlopen("https://v4.ident.me", context=ctx, timeout=10).read().decode("utf8").strip()
         except Exception:
             logging.exception(e)
-            pass  # we could be offline, in a local game, so no point in erroring out
+            pass
     return ip
 
 
@@ -304,7 +304,7 @@ def get_public_ipv6() -> str:
     try:
         ip = socket.gethostbyname(socket.gethostname())
     except socket.gaierror:
-        # if hostname or resolvconf is not set up properly, this may fail
+
         warnings.warn("Could not resolve own hostname, falling back to ::1")
         ip = "::1"
 
@@ -313,7 +313,7 @@ def get_public_ipv6() -> str:
         ip = urllib.request.urlopen("https://v6.ident.me", context=ctx, timeout=10).read().decode("utf8").strip()
     except Exception as e:
         logging.exception(e)
-        pass  # we could be offline, in a local game, or ipv6 may not be available
+        pass
     return ip
 
 
@@ -325,7 +325,7 @@ def get_options() -> Settings:
 def persistent_store(category: str, key: str, value: typing.Any, force_store: bool = False):
     storage = persistent_load()
     if not force_store and category in storage and key in storage[category] and storage[category][key] == value:
-        return  # no changes necessary
+        return
     category_dict = storage.setdefault(category, {})
     category_dict[key] = value
     path = user_path("_persistent_storage.yaml")
@@ -367,12 +367,12 @@ def load_data_package_for_checksum(game: str, checksum: typing.Optional[str]) ->
             except Exception as e:
                 logging.debug(f"Could not load data package: {e}")
 
-    # fall back to old cache
+
     cache = persistent_load().get("datapackage", {}).get("games", {}).get(game, {})
     if cache.get("checksum") == checksum:
         return cache
 
-    # cache does not match
+
     return {}
 
 
@@ -420,7 +420,7 @@ def get_adjuster_settings(game_name: str) -> Namespace:
     adjuster_settings = get_adjuster_settings_no_defaults(game_name)
     default_settings = get_default_adjuster_settings(game_name)
 
-    # Fill in any arguments from the argparser that we haven't seen before
+
     return Namespace(**vars(adjuster_settings), **{
         k: v for k, v in vars(default_settings).items() if k not in vars(adjuster_settings)
     })
@@ -469,19 +469,19 @@ class RestrictedUnpickler(pickle.Unpickler):
     def find_class(self, module: str, name: str) -> type:
         if module == "builtins" and name in safe_builtins:
             return getattr(builtins, name)
-        # used by OptionCounter
+
         if module == "collections" and name == "Counter":
             return collections.Counter
-        # used by MultiServer -> savegame/multidata
+
         if module == "NetUtils" and name in {"NetworkItem", "ClientStatus", "Hint",
                                              "SlotType", "NetworkSlot", "HintStatus"}:
             return getattr(self.net_utils_module, name)
-        # Options and Plando are unpickled by WebHost -> Generate
+
         if module == "worlds.generic" and name == "PlandoItem":
             if not self.generic_properties_module:
                 self.generic_properties_module = importlib.import_module("worlds.generic")
             return getattr(self.generic_properties_module, name)
-        # pep 8 specifies that modules should have "all-lowercase names" (options, not Options)
+
         if module.lower().endswith("options"):
             if module == "Options":
                 mod = self.options_module
@@ -491,7 +491,7 @@ class RestrictedUnpickler(pickle.Unpickler):
             if issubclass(obj, (self.options_module.Option, self.options_module.PlandoConnection,
                                 self.options_module.PlandoItem, self.options_module.PlandoText)):
                 return obj
-        # Forbid everything else.
+
         raise pickle.UnpicklingError(f"global '{module}.{name}' is forbidden")
 
 
@@ -503,7 +503,7 @@ def restricted_loads(s: bytes) -> Any:
 def restricted_dumps(obj: Any) -> bytes:
     """Helper function analogous to pickle.dumps()."""
     s = pickle.dumps(obj)
-    # Assert that the string can be successfully loaded by restricted_loads
+
     try:
         restricted_loads(s)
     except pickle.UnpicklingError as e:
@@ -559,7 +559,7 @@ def init_logging(name: str, loglevel: typing.Union[str, int] = logging.INFO,
         root_logger.removeHandler(handler)
         handler.close()
     root_logger.setLevel(loglevel)
-    logging.getLogger("websockets").setLevel(loglevel)  # make sure level is applied for websockets
+    logging.getLogger("websockets").setLevel(loglevel)
     if "a" not in write_mode:
         name += f"_{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M_%S')}"
     file_handler = logging.FileHandler(
@@ -589,8 +589,8 @@ def init_logging(name: str, loglevel: typing.Union[str, int] = logging.INFO,
         if hasattr(sys.stdout, "reconfigure"):
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-    # Relay unhandled exceptions to logger.
-    if not getattr(sys.excepthook, "_wrapped", False):  # skip if already modified
+
+    if not getattr(sys.excepthook, "_wrapped", False):
         orig_hook = sys.excepthook
 
         def handle_exception(exc_type, exc_value, exc_traceback):
@@ -639,7 +639,7 @@ def stream_input(stream: typing.TextIO, queue: "asyncio.Queue[str]"):
                 if text:
                     queue.put_nowait(text)
                 else:
-                    sleep(0.01)  # non-blocking stream
+                    sleep(0.01)
 
     from threading import Thread
     thread = Thread(target=queuer, name=f"Stream handler for {stream.name}", daemon=True)
@@ -667,7 +667,7 @@ def chaining_prefix(index: int, labels: typing.Sequence[str]) -> str:
     return labels[index] + text
 
 
-# noinspection PyPep8Naming
+
 def format_SI_prefix(value, power=1000, power_labels=("", "k", "M", "G", "T", "P", "E", "Z", "Y")) -> str:
     """Formats a value into a value + metric/si prefix. More info at https://en.wikipedia.org/wiki/Metric_prefix"""
     import decimal
@@ -694,7 +694,7 @@ def get_fuzzy_results(input_word: str, word_list: typing.Collection[str], limit:
     limit = limit if limit else len(word_list)
     return list(
         map(
-            lambda container: (container[0], int(container[1]*100)),  # convert up to limit to int %
+            lambda container: (container[0], int(container[1]*100)),
             sorted(
                 map(lambda candidate: (candidate, get_fuzzy_ratio(input_word, candidate)), word_list),
                 key=lambda element: element[1],
@@ -764,7 +764,7 @@ def _run_for_stdout(*args: str):
     env = os.environ
     if "LD_LIBRARY_PATH" in env:
         env = env.copy()
-        del env["LD_LIBRARY_PATH"]  # exe is a system binary, so reset LD_LIBRARY_PATH
+        del env["LD_LIBRARY_PATH"]
     return subprocess.run(args, capture_output=True, text=True, env=env).stdout.split("\n", 1)[0] or None
 
 
@@ -773,7 +773,7 @@ def open_filename(title: str, filetypes: typing.Iterable[typing.Tuple[str, typin
     logging.info(f"Opening file input dialog for {title}.")
 
     if is_linux:
-        # prefer native dialog
+
         from shutil import which
         kdialog = which("kdialog")
         if kdialog:
@@ -785,7 +785,7 @@ def open_filename(title: str, filetypes: typing.Iterable[typing.Tuple[str, typin
             selection = (f"--filename={suggest}",) if suggest else ()
             return _run_for_stdout(zenity, f"--title={title}", "--file-selection", *z_filters, *selection)
 
-    # fall back to tk
+
     try:
         import tkinter
         import tkinter.filedialog
@@ -795,7 +795,7 @@ def open_filename(title: str, filetypes: typing.Iterable[typing.Tuple[str, typin
         raise e
     else:
         if is_macos and is_kivy_running():
-            # on macOS, mixing kivy and tk does not work, so spawn a new process
+
             from multiprocessing import Process, Queue
             res: "Queue[typing.Optional[str]]" = Queue()
             Process(target=_mp_open_filename, args=(res, title, filetypes, suggest)).start()
@@ -803,7 +803,7 @@ def open_filename(title: str, filetypes: typing.Iterable[typing.Tuple[str, typin
         try:
             root = tkinter.Tk()
         except tkinter.TclError:
-            return None  # GUI not available. None is the same as a user clicking "cancel"
+            return None
         root.withdraw()
         return tkinter.filedialog.askopenfilename(title=title, filetypes=((t[0], ' '.join(t[1])) for t in filetypes),
                                                   initialfile=suggest or None)
@@ -817,7 +817,7 @@ def save_filename(title: str, filetypes: typing.Iterable[typing.Tuple[str, typin
         return subprocess.run(args, capture_output=True, text=True).stdout.split("\n", 1)[0] or None
 
     if is_linux:
-        # prefer native dialog
+
         from shutil import which
         kdialog = which("kdialog")
         if kdialog:
@@ -829,7 +829,7 @@ def save_filename(title: str, filetypes: typing.Iterable[typing.Tuple[str, typin
             selection = (f"--filename={suggest}",) if suggest else ()
             return run(zenity, f"--title={title}", "--file-selection", "--save", *z_filters, *selection)
 
-    # fall back to tk
+
     try:
         import tkinter
         import tkinter.filedialog
@@ -839,7 +839,7 @@ def save_filename(title: str, filetypes: typing.Iterable[typing.Tuple[str, typin
         raise e
     else:
         if is_macos and is_kivy_running():
-            # on macOS, mixing kivy and tk does not work, so spawn a new process
+
             from multiprocessing import Process, Queue
             res: "Queue[typing.Optional[str]]" = Queue()
             Process(target=_mp_save_filename, args=(res, title, filetypes, suggest)).start()
@@ -847,7 +847,7 @@ def save_filename(title: str, filetypes: typing.Iterable[typing.Tuple[str, typin
         try:
             root = tkinter.Tk()
         except tkinter.TclError:
-            return None  # GUI not available. None is the same as a user clicking "cancel"
+            return None
         root.withdraw()
         return tkinter.filedialog.asksaveasfilename(title=title, filetypes=((t[0], ' '.join(t[1])) for t in filetypes),
                                                     initialfile=suggest or None)
@@ -861,7 +861,7 @@ def _mp_open_directory(res: "multiprocessing.Queue[typing.Optional[str]]", *args
 
 def open_directory(title: str, suggest: str = "") -> typing.Optional[str]:
     if is_linux:
-        # prefer native dialog
+
         from shutil import which
         kdialog = which("kdialog")
         if kdialog:
@@ -873,7 +873,7 @@ def open_directory(title: str, suggest: str = "") -> typing.Optional[str]:
             selection = (f"--filename={os.path.abspath(suggest)}/",) if suggest else ()
             return _run_for_stdout(zenity, f"--title={title}", "--file-selection", *z_filters, *selection)
 
-    # fall back to tk
+
     try:
         import tkinter
         import tkinter.filedialog
@@ -883,7 +883,7 @@ def open_directory(title: str, suggest: str = "") -> typing.Optional[str]:
         raise e
     else:
         if is_macos and is_kivy_running():
-            # on macOS, mixing kivy and tk does not work, so spawn a new process
+
             from multiprocessing import Process, Queue
             res: "Queue[typing.Optional[str]]" = Queue()
             Process(target=_mp_open_directory, args=(res, title, suggest)).start()
@@ -891,7 +891,7 @@ def open_directory(title: str, suggest: str = "") -> typing.Optional[str]:
         try:
             root = tkinter.Tk()
         except tkinter.TclError:
-            return None  # GUI not available. None is the same as a user clicking "cancel"
+            return None
         root.withdraw()
         return tkinter.filedialog.askdirectory(title=title, mustexist=True, initialdir=suggest or None)
 
@@ -903,7 +903,7 @@ def messagebox(title: str, text: str, error: bool = False) -> None:
         return
 
     if is_linux and "tkinter" not in sys.modules:
-        # prefer native dialog
+
         from shutil import which
         kdialog = which("kdialog")
         if kdialog:
@@ -917,7 +917,7 @@ def messagebox(title: str, text: str, error: bool = False) -> None:
         style = 0x10 if error else 0x0
         return ctypes.windll.user32.MessageBoxW(0, text, title, style)
 
-    # fall back to tk
+
     try:
         import tkinter
         from tkinter.messagebox import showerror, showinfo
@@ -959,7 +959,7 @@ _faf_tasks: "Set[asyncio.Task[typing.Any]]" = set()
 
 def async_start(co: Coroutine[None, None, typing.Any], name: Optional[str] = None) -> None:
     """Use this to start a task when you don't keep a reference to it or immediately await it,"""
-    # https://docs.python.org/3.11/library/asyncio-task.html#asyncio.create_task
+
 
     task: asyncio.Task[typing.Any] = asyncio.create_task(co, name=name)
     _faf_tasks.add(task)
@@ -991,7 +991,7 @@ class DeprecateDict(dict):
 
 def _extend_freeze_support() -> None:
     """Extend multiprocessing.freeze_support() to also work on Non-Windows and without setting spawn method first."""
-    # original upstream issue: https://github.com/python/cpython/issues/76327
+
     import multiprocessing
     import multiprocessing.spawn
 
@@ -999,10 +999,10 @@ def _extend_freeze_support() -> None:
         """Minimal freeze_support. Only apply this if frozen."""
         from subprocess import _args_from_interpreter_flags  # noqa
 
-        # Prevent `spawn` from trying to read `__main__` in from the main script
+
         multiprocessing.process.ORIGINAL_DIR = None
 
-        # Handle the first process that MP will create
+
         if (
             len(sys.argv) >= 2 and sys.argv[-2] == '-c' and sys.argv[-1].startswith((
                 'from multiprocessing.resource_tracker import main',
@@ -1012,7 +1012,7 @@ def _extend_freeze_support() -> None:
             exec(sys.argv[-1])
             sys.exit()
 
-        # Handle the second process that MP will create
+
         if multiprocessing.spawn.is_forking(sys.argv):
             kwargs = {}
             for arg in sys.argv[2:]:
@@ -1154,7 +1154,7 @@ class DaemonThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
     """ThreadPoolExecutor that uses daemonic threads that do not keep the program alive."""
 
     def _adjust_thread_count(self):
-        # see upstream ThreadPoolExecutor for details
+
         import threading
         import weakref
         from concurrent.futures.thread import _worker
@@ -1181,7 +1181,7 @@ class DaemonThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
             )
             t.start()
             self._threads.add(t)
-            # NOTE: don't add to _threads_queues so we don't block on shutdown
+
 
 
 def get_full_typename(t: type) -> str:

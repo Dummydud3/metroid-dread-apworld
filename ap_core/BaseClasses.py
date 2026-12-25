@@ -147,7 +147,7 @@ class MultiWorld():
             return sum(len(regions) for regions in self.region_cache.values())
 
     def __init__(self, players: int):
-        # world-local random state is saved for multiple generations running concurrently
+
         self.random = ThreadBarrierProxy(random.Random())
         self.players = players
         self.player_types = {player: NetUtils.SlotType.player for player in self.player_ids}
@@ -335,14 +335,14 @@ class MultiWorld():
             for item_name, item_count in next(iter(common_item_count.values())).items():
                 for _ in range(item_count):
                     new_item = group["world"].create_item(item_name)
-                    # mangle together all original classification bits
+
                     new_item.classification |= classifications[item_name]
                     new_itempool.append(new_item)
 
             region = Region(group["world"].origin_region_name, group_id, self, "ItemLink")
             self.regions.append(region)
             locations = region.locations
-            # ensure that progression items are linked first, then non-progression
+
             self.itempool.sort(key=lambda item: item.advancement)
             for item in self.itempool:
                 count = common_item_count.get(item.player, {}).get(item.name, 0)
@@ -430,7 +430,7 @@ class MultiWorld():
                       collect_pre_fill_items: bool = True, perform_sweep: bool = True) -> CollectionState:
         """Creates a new CollectionState, and collects all precollected items, all items in the multiworld i..."""
         if __debug__ and use_cache is not None:
-            # TODO swap to Utils.deprecate when we want this to crash on source and warn on frozen
+
             warnings.warn("multiworld.get_all_state no longer caches all_state and this argument will be removed.",
                           DeprecationWarning)
         ret = CollectionState(self, allow_partial_entrances)
@@ -579,7 +579,7 @@ class MultiWorld():
             yield sphere
             if not sphere:
                 if locations:
-                    yield locations  # unreachable locations
+                    yield locations
                 break
 
             for location in sphere:
@@ -600,7 +600,7 @@ class MultiWorld():
         while locations:
             sphere: Set[Location] = set()
 
-            # cull events out
+
             done_events: Set[Union[Location, None]] = {None}
             while done_events:
                 done_events = set()
@@ -617,7 +617,7 @@ class MultiWorld():
             yield sphere
             if not sphere:
                 if locations:
-                    yield locations  # unreachable locations
+                    yield locations
                 break
 
             for location in sphere:
@@ -652,7 +652,7 @@ class MultiWorld():
             if not beatable_fulfilled:
                 return False
             if any(location_condition(location) for location in locations):
-                return False  # still locations required to be collected
+                return False
             return True
 
         locations = [location for location in self.get_locations() if location_relevant(location)]
@@ -670,7 +670,7 @@ class MultiWorld():
                         f"Could not access required locations for accessibility check. Missing: {locations}",
                         multiworld=self,
                     )
-                # ran out of places and did not finish yet, quit
+
                 logging.warning(f"Could not access required locations for accessibility check."
                                 f" Missing: {locations}")
                 return False
@@ -728,7 +728,7 @@ class CollectionState():
         queue = deque(self.blocked_connections[player])
         start: Region = world.get_region(world.origin_region_name)
 
-        # init on first call - this can't be done on construction since the regions don't exist yet
+
         if start not in reachable_regions:
             reachable_regions.add(start)
             self.blocked_connections[player].update(start.exits)
@@ -742,7 +742,7 @@ class CollectionState():
     def _update_reachable_regions_explicit_indirect_conditions(self, player: int, queue: deque):
         reachable_regions = self.reachable_regions[player]
         blocked_connections = self.blocked_connections[player]
-        # run BFS on all connections, and keep track of those blocked by missing items
+
         while queue:
             connection = queue.popleft()
             new_region = connection.connected_region
@@ -758,7 +758,7 @@ class CollectionState():
                 queue.extend(new_region.exits)
                 self.path[new_region] = (new_region.name, self.path.get(connection, None))
 
-                # Retry connections if the new region can unblock them
+
                 for new_entrance in self.multiworld.indirect_connections.get(new_region, set()):
                     if new_entrance in blocked_connections and new_entrance not in queue:
                         queue.append(new_entrance)
@@ -767,7 +767,7 @@ class CollectionState():
         reachable_regions = self.reachable_regions[player]
         blocked_connections = self.blocked_connections[player]
         new_connection: bool = True
-        # run BFS on all connections, and keep track of those blocked by missing items
+
         while new_connection:
             new_connection = False
             while queue:
@@ -785,7 +785,7 @@ class CollectionState():
                     queue.extend(new_region.exits)
                     self.path[new_region] = (new_region.name, self.path.get(connection, None))
                     new_connection = True
-            # sweep for indirect connections, mostly Entrance.can_reach(unrelated_Region)
+
             queue.extend(blocked_connections)
 
     def copy(self) -> CollectionState:
@@ -809,13 +809,13 @@ class CollectionState():
                   player: Optional[int] = None) -> bool:
         if isinstance(spot, str):
             assert isinstance(player, int), "can_reach: player is required if spot is str"
-            # try to resolve a name
+
             if resolution_hint == 'Location':
                 return self.can_reach_location(spot, player)
             elif resolution_hint == 'Entrance':
                 return self.can_reach_entrance(spot, player)
             else:
-                # default to Region
+
                 return self.can_reach_region(spot, player)
         return spot.can_reach(self)
 
@@ -838,7 +838,7 @@ class CollectionState():
         """The implementation for sweep_for_advancements is separated here because it returns a generator du..."""
         all_players = {player for player, _ in advancements_per_player}
         players_to_check = all_players
-        # As an optimization, it is assumed that each player's world only logically depends on itself. Howe...
+
         checking_if_finished = False
         while players_to_check:
             next_advancements_per_player: List[Tuple[int, List[Location]]] = []
@@ -849,33 +849,33 @@ class CollectionState():
                     next_advancements_per_player.append((player, locations))
                     continue
 
-                # Accessibility of each location is checked first because a player's region accessibility cache bec...
+
                 reachable_locations: List[Location] = []
                 unreachable_locations: List[Location] = []
                 for location in locations:
                     if location.can_reach(self):
-                        # Locations containing items that do not belong to `player` could be collected immediately
+
                         reachable_locations.append(location)
                     else:
                         unreachable_locations.append(location)
                 if unreachable_locations:
                     next_advancements_per_player.append((player, unreachable_locations))
 
-                # A previous player's locations processed in the current `while players_to_check` iteration could have
+
                 next_players_to_check.discard(player)
 
-                # Collect the items from the reachable locations.
+
                 for advancement in reachable_locations:
                     self.advancements.add(advancement)
                     item = advancement.item
                     assert isinstance(item, Item), "tried to collect advancement Location with no Item"
                     if self.collect(item, True, advancement):
-                        # The player the item belongs to may be able to reach additional locations in the next sweep
+
                         next_players_to_check.add(item.player)
 
             if not next_players_to_check:
                 if not checking_if_finished:
-                    # It is assumed that each player's world only logically depends on itself, which may not be the
+
                     checking_if_finished = True
                     next_players_to_check = all_players
             else:
@@ -903,10 +903,10 @@ class CollectionState():
         if checked_locations is None:
             checked_locations = self.advancements
 
-        # Since the sweep loop usually performs many iterations, the locations are filtered in advance.
+
         advancements_per_player: List[Tuple[int, List[Location]]]
         if locations is None:
-            # `location.advancement` can only be True for filled locations, so unfilled locations are filtered out.
+
             advancements_per_player = []
             for player, locations_dict in self.multiworld.regions.location_cache.items():
                 filtered_locations = [location for location in locations_dict.values()
@@ -914,29 +914,29 @@ class CollectionState():
                 if filtered_locations:
                     advancements_per_player.append((player, filtered_locations))
         else:
-            # Filter and separate the locations into a list for each player.
+
             advancements_per_player_dict: Dict[int, List[Location]] = defaultdict(list)
             for location in locations:
                 if location.advancement and location not in checked_locations:
                     advancements_per_player_dict[location.player].append(location)
-            # Convert to a list of tuples.
+
             advancements_per_player = list(advancements_per_player_dict.items())
             del advancements_per_player_dict
 
         if yield_each_sweep:
-            # Return a generator that will yield at the end of each sweep iteration.
+
             return self._sweep_for_advancements_impl(advancements_per_player, True)
         else:
-            # Create the generator, but tell it not to yield anything, so it will run to completion in zero ite...
+
             for _ in self._sweep_for_advancements_impl(advancements_per_player, False):
                 assert False, "Generator yielded when it should have run to completion without yielding"
             return None
 
-    # item name related
+
     def has(self, item: str, player: int, count: int = 1) -> bool:
         return self.prog_items[player][item] >= count
 
-    # for loops are specifically used in all/any/count methods, instead of all()/any()/sum(), to avoid...
+
     def has_all(self, items: Iterable[str], player: int) -> bool:
         """Returns True if each item name of items is in state at least once."""
         player_prog_items = self.prog_items[player]
@@ -1009,7 +1009,7 @@ class CollectionState():
                 total += 1
         return total
 
-    # item name group related
+
     def has_group(self, item_name_group: str, player: int, count: int = 1) -> bool:
         """Returns True if the state contains at least `count` items present in a specified item group."""
         found: int = 0
@@ -1046,7 +1046,7 @@ class CollectionState():
             for item_name in self.multiworld.worlds[player].item_name_groups[item_name_group]
         )
 
-    # Item related
+
     def collect(self, item: Item, prevent_sweep: bool = False, location: Optional[Location] = None) -> bool:
         if location:
             self.locations_checked.add(location)
@@ -1068,7 +1068,7 @@ class CollectionState():
     def remove(self, item: Item):
         changed = self.multiworld.worlds[item.player].remove(self, item)
         if changed:
-            # invalidate caches, nothing can be trusted anymore now
+
             self.reachable_regions[item.player] = set()
             self.blocked_connections[item.player] = set()
             self.stale[item.player] = True
@@ -1131,7 +1131,7 @@ class Entrance:
 
     def can_connect_to(self, other: Entrance, dead_end: bool, er_state: "ERPlacementState") -> bool:
         """Determines whether a given Entrance is a valid target transition, that is, whether"""
-        # the implementation of coupled causes issues for self-loops since the reverse entrance will be the
+
         return self.randomization_type == other.randomization_type and (not er_state.coupled or self.name != other.name)
 
     def __repr__(self):
@@ -1168,7 +1168,7 @@ class Region:
         def __iter__(self):
             return iter(self._list)
 
-        # This seems to not be needed, but that's a bit suspicious.
+
 
         def copy(self):
             return self._list.copy()
@@ -1244,7 +1244,7 @@ class Region:
         for entrance in self.entrances:
             if is_main_entrance(entrance):
                 return entrance
-        for entrance in self.entrances:  # BFS might be better here, trying DFS for now.
+        for entrance in self.entrances:
             return entrance.parent_region.get_connecting_entrance(is_main_entrance)
 
     def add_locations(self, locations: Mapping[str, int | None], location_type: type[Location] | None = None) -> None:
@@ -1362,7 +1362,7 @@ class Location:
         ))
 
     def can_reach(self, state: CollectionState) -> bool:
-        # Region.can_reach is just a cache lookup, so placing it first for faster abort on average
+
         assert self.parent_region, f"called can_reach on a Location \"{self}\" with no parent_region"
         return self.parent_region.can_reach(state) and self.access_rule(state)
 
@@ -1435,8 +1435,8 @@ class ItemClassification(IntFlag):
     """ Since a common case of both skip_balancing and deprioritized is "insignificant progression", 
     these items often want both flags. """
 
-    progression_skip_balancing = 0b01001  # only progression gets balanced
-    progression_deprioritized = 0b10001  # only progression can be placed during priority fill
+    progression_skip_balancing = 0b01001
+    progression_deprioritized = 0b10001
 
     def as_flag(self) -> int:
         """As Network API flag int."""
@@ -1536,9 +1536,9 @@ class Spoiler:
     multiworld: MultiWorld
     hashes: Dict[int, str]
     entrances: Dict[Tuple[str, str, int], EntranceInfo]
-    playthrough: Dict[str, Union[List[str], Dict[str, str]]]  # sphere "0" is list, others are dict
+    playthrough: Dict[str, Union[List[str], Dict[str, str]]]
     unreachables: Set[Location]
-    paths: Dict[str, List[Union[Tuple[str, str], Tuple[str, None]]]]  # last step takes no further exits
+    paths: Dict[str, List[Union[Tuple[str, str], Tuple[str, None]]]]
 
     def __init__(self, multiworld: MultiWorld) -> None:
         self.multiworld = multiworld
@@ -1559,7 +1559,7 @@ class Spoiler:
     def create_playthrough(self, create_paths: bool = True) -> None:
         """Destructive to the multiworld while it is run, damage gets repaired afterwards."""
         from itertools import chain
-        # get locations containing progress items
+
         multiworld = self.multiworld
         prog_locations = {location for location in multiworld.get_filled_locations() if location.item.advancement}
         state_cache: List[Optional[CollectionState]] = [None]
@@ -1569,7 +1569,7 @@ class Spoiler:
         logging.debug('Building up collection spheres.')
         while sphere_candidates:
 
-            # build up spheres of collection radius.
+
 
             sphere = {location for location in sphere_candidates if state.can_reach(location)}
 
@@ -1595,29 +1595,29 @@ class Spoiler:
                     self.unreachables = sphere_candidates
                     break
 
-        # in the second phase, we cull each sphere such that the game is still beatable,
+
         required_locations = {location for sphere in collection_spheres for location in sphere}
         for num, sphere in reversed(tuple(enumerate(collection_spheres))):
             to_delete: Set[Location] = set()
             for location in sphere:
-                # we remove the location from required_locations to sweep from, and check if the game is still beatable
+
                 logging.debug('Checking if %s (Player %d) is required to beat the game.', location.item.name,
                               location.item.player)
                 required_locations.remove(location)
                 if multiworld.can_beat_game(state_cache[num], required_locations):
                     to_delete.add(location)
                 else:
-                    # still required, got to keep it around
+
                     required_locations.add(location)
 
-            # cull entries in spheres for spoiler walkthrough at end
+
             sphere -= to_delete
 
-        # second phase, sphere 0
+
         removed_precollected: List[Item] = []
 
         for precollected_items in multiworld.precollected_items.values():
-            # The list of items is mutated by removing one item at a time to determine if each item is required...
+
             for item in precollected_items.copy():
                 if not item.advancement:
                     continue
@@ -1625,12 +1625,12 @@ class Spoiler:
                 precollected_items.remove(item)
                 multiworld.state.remove(item)
                 if not multiworld.can_beat_game(multiworld.state, required_locations):
-                    # Add the item back into `precollected_items` and collect it into `multiworld.state`.
+
                     multiworld.push_precollected(item)
                 else:
                     removed_precollected.append(item)
 
-        # we are now down to just the required progress items in collection_spheres. Unfortunately
+
 
         required_locations = {item for sphere in collection_spheres for item in sphere}
         state = CollectionState(multiworld)
@@ -1650,7 +1650,7 @@ class Spoiler:
             if not sphere:
                 raise RuntimeError(f'Not all required items reachable. Unreachable locations: {required_locations}')
 
-        # we can finally output our playthrough
+
         self.playthrough = {"0": sorted([self.multiworld.get_name_string_for_object(item) for item in
                                          chain.from_iterable(multiworld.precollected_items.values())
                                          if item.advancement])}
@@ -1661,7 +1661,7 @@ class Spoiler:
         if create_paths:
             self.create_paths(state, collection_spheres)
 
-        # repair the multiworld again
+
         for item in removed_precollected:
             multiworld.push_precollected(item)
 
@@ -1677,7 +1677,7 @@ class Spoiler:
         def get_path(state: CollectionState, region: Region) -> List[Union[Tuple[str, str], Tuple[str, None]]]:
             reversed_path_as_flist: PathValue = state.path.get(region, (str(region), None))
             string_path_flat = reversed(list(map(str, flist_to_iter(reversed_path_as_flist))))
-            # Now we combine the flat string list into (region, exit) pairs
+
             pathsiter = iter(string_path_flat)
             pathpairs = zip_longest(pathsiter, pathsiter)
             return list(pathpairs)
@@ -1690,7 +1690,7 @@ class Spoiler:
                  for sphere in collection_spheres for location in sphere
                  if location.player == player})
             if player in multiworld.get_game_players("A Link to the Past"):
-                # If Pyramid Fairy Entrance needs to be reached, also path to Big Bomb Shop
+
                 if any(exit_path == 'Pyramid Fairy' for path in self.paths.values()
                        for (_, exit_path) in path):
                     if multiworld.worlds[player].options.mode != 'inverted':
@@ -1792,7 +1792,7 @@ class Tutorial(NamedTuple):
     description: str
     language: str
     file_name: str
-    link: str  # unused
+    link: str
     authors: List[str]
 
 

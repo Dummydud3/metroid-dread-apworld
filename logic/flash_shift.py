@@ -81,7 +81,7 @@ def plan_from_extras(extras: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
             "T", (), {"value": int(extras.get("flash_shift_upgrade_amount", 1))}
         )()
         return plan_from_options(o)
-    # Before 1.5.0, the first progressive upgrade unlocked Flash Shift.
+
     return {
         "vanilla": False,
         "require_main": False,
@@ -133,7 +133,7 @@ def logical_ability_and_chains(
         chains = (included if flash_main else 0) + upgrades * up_amt
         return has_ability, chains
 
-    # The first progressive upgrade unlocks the ability and adds upgrade_amount chains.
+
     has_ability = upgrades >= 1 or flash_main
     chains = upgrades * up_amt
     if flash_main:

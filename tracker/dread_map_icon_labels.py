@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 MapIconKeys = Dict[str, Any]
 
-# Use ODR's actual custom-icon numbering, including skipped pickups.
+
 KEYS_VERSION = 5
 
 PREFIX_IN = "[IN LOGIC]"
@@ -19,10 +19,10 @@ UNKNOWN_ITEM = "Unknown Item"
 
 Sprite = Tuple[int, int]
 
-# Store minimap sprite positions as row and column.
-UNKNOWN_SPRITE: Sprite = (7, 15)  # Use the default question mark for unknown or unreachable items.
-GENERIC_ITEM_SPRITE: Sprite = (0, 4)  # Use the normal item sphere if no better icon matches.
-# Use empty sprite cells filled by finalize_mod.
+
+UNKNOWN_SPRITE: Sprite = (7, 15)
+GENERIC_ITEM_SPRITE: Sprite = (0, 4)
+
 AP_LOGO_SPRITE: Sprite = (5, 10)
 IN_LOGIC_UNKNOWN_SPRITE: Sprite = (5, 11)
 
@@ -70,7 +70,7 @@ ICON_SPRITES: Dict[str, Sprite] = {
     "archipelago": AP_LOGO_SPRITE,
 }
 
-# These model names refer to 3D models, not ALL_ICONS entries.
+
 MODEL_TO_ICON: Dict[str, str] = {
     "powerup_magnet": "powerup_spidermagnet",
     "powerup_phantom": "powerup_opticcamo",
@@ -82,7 +82,7 @@ MODEL_TO_ICON: Dict[str, str] = {
     "powerup_slide": "itemsphere",
 }
 
-# Map AP item names to icons; give progressive items their own sprites.
+
 ITEM_TO_ICON: Dict[str, str] = {
     "Energy Tank": "item_energytank",
     "Energy Part": "item_energyfragment",
@@ -274,7 +274,7 @@ def build_map_icon_keys_from_pickups(
             pickup_index = actor_lookup.get(actor_path)
         loc_id = loc_lookup.get(int(pickup_index)) if pickup_index is not None else None
 
-        # Use map_icon.original_actor when ODR provides it.
+
         original = map_icon.get("original_actor")
         if isinstance(original, Mapping):
             map_scenario = str(original.get("scenario") or scenario)
@@ -628,7 +628,7 @@ def format_apply_map_icon_variants_chunks(
     overhead: int = 64,
 ) -> List[str]:
     """Split variant applies into PACKET_REMOTE_LUA_EXEC-safe chunks."""
-    # Reserve five bytes of BufferSize for the packet type and length.
+
     max_len = max(256, int(buffer_size) - max(int(overhead), 5))
     bases = sorted(variants)
     chunks: List[str] = []
@@ -658,10 +658,10 @@ def format_apply_map_icon_variants_chunks(
             _flush()
 
         if not _entry_fits(entry, []):
-            # If text does not fit, send only the label redirect.
+
             entry = f'["{_lua_escape(base)}"]="{var}"'
             if not _entry_fits(entry, []):
-                # Skip oversized keys rather than sending a malformed packet.
+
                 continue
 
         if batch and not _entry_fits(entry, batch):

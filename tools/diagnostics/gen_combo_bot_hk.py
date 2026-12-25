@@ -16,13 +16,13 @@ from pathlib import Path
 from typing import Any
 
 TOOLS_DIR = Path(__file__).resolve().parent
-ROOT = TOOLS_DIR.parents[3]  # Find the Archipelago source root.
+ROOT = TOOLS_DIR.parents[3]
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-# Reuse settings and helpers from the solo test tool.
+
 from gen_combo_bot import (  # noqa: E402
     CHOICE_KEYS,
     DEFAULT_FIXED,
@@ -39,7 +39,7 @@ HK_GAME = "Hollow Knight"
 _AP: dict[str, Any] | None = None
 _QUIET = False
 
-# Use fixed Hollow Knight settings and defaults for the rest.
+
 HK_FIXED = {
     "accessibility": "items",
     "DeathLink": False,

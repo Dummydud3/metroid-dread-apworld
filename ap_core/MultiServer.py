@@ -34,7 +34,7 @@ import colorama
 import websockets
 from websockets.extensions.permessage_deflate import PerMessageDeflate, ServerPerMessageDeflateFactory
 try:
-    # ponyorm is a requirement for webhost, not default server, so may not be importable
+
     from pony.orm.dbapiprovider import OperationalError
 except ImportError:
     OperationalError = ConnectionError
@@ -51,7 +51,7 @@ min_client_version = Version(0, 5, 0)
 colorama.just_fix_windows_console()
 
 no_version = Version(0, 0, 0)
-assert isinstance(no_version, tuple)  # assert immutable
+assert isinstance(no_version, tuple)
 
 server_per_message_deflate_factory = ServerPerMessageDeflateFactory(
     server_max_window_bits=11,
@@ -106,13 +106,13 @@ def queue_gc():
         gc_thread.start()
 
 
-# functions callable on storable data on the server by clients
+
 modify_functions = {
-    # generic:
+
     "replace": lambda old, new: new,
     "default": lambda old, new: old,
-    # numeric:
-    "add": operator.add,  # add together two objects, using python's "+" operator (works on strings and lists as append)
+
+    "add": operator.add,
     "mul": operator.mul,
     "pow": operator.pow,
     "mod": operator.mod,
@@ -120,13 +120,13 @@ modify_functions = {
     "ceil": lambda value, _: math.ceil(value),
     "max": max,
     "min": min,
-    # bitwise:
+
     "xor": operator.xor,
     "or": operator.or_,
     "and": operator.and_,
     "left_shift": operator.lshift,
     "right_shift": operator.rshift,
-    # lists/dicts:
+
     "remove": remove_from_list,
     "pop": pop_from_container,
     "update": update_container_unique,
@@ -134,7 +134,7 @@ modify_functions = {
 
 
 def get_saving_second(seed_name: str, interval: int = 60) -> int:
-    # save at expected times so other systems using savegame can expect it
+
     return int(hashlib.sha256(seed_name.encode()).hexdigest(), 16) % interval
 
 
@@ -225,10 +225,10 @@ class Context:
                       "countdown_mode": str,
                       "item_cheat": bool,
                       "compatibility": int}
-    # team -> slot id -> list of clients authenticated to slot.
+
     clients: typing.Dict[int, typing.Dict[int, typing.List[Client]]]
     endpoints: list[Client]
-    locations: LocationStore  # typing.Dict[int, typing.Dict[int, typing.Tuple[int, int, int]]]
+    locations: LocationStore
     location_checks: typing.Dict[typing.Tuple[int, int], typing.Set[int]]
     hints_used: typing.Dict[typing.Tuple[int, int], int]
     groups: typing.Dict[int, typing.Set[int]]
@@ -267,7 +267,7 @@ class Context:
         self.saving = False
         self.player_names: typing.Dict[team_slot, str] = {}
         self.player_name_lookup: typing.Dict[str, team_slot] = {}
-        self.connect_names = {}  # names of slots clients can connect to
+        self.connect_names = {}
         self.allow_releases = {}
         self.host = host
         self.port = port
@@ -290,16 +290,16 @@ class Context:
         self.item_cheat = item_cheat
         self.exit_event = asyncio.Event()
         self.client_activity_timers: typing.Dict[
-            team_slot, datetime.datetime] = {}  # datetime of last new item check
+            team_slot, datetime.datetime] = {}
         self.client_connection_timers: typing.Dict[
-            team_slot, datetime.datetime] = {}  # datetime of last connection
+            team_slot, datetime.datetime] = {}
         self.client_game_state: typing.Dict[team_slot, int] = collections.defaultdict(int)
         self.er_hint_data: typing.Dict[int, typing.Dict[int, str]] = {}
         self.auto_shutdown = auto_shutdown
         self.commandprocessor = ServerCommandProcessor(self)
         self.embedded_blacklist = {"host", "port"}
         self.client_ids: typing.Dict[typing.Tuple[int, int], datetime.datetime] = {}
-        self.auto_save_interval = 60  # in seconds
+        self.auto_save_interval = 60
         self.auto_saver_thread: typing.Optional[threading.Thread] = None
         self.save_dirty = False
         self.tags = ['AP']
@@ -314,7 +314,7 @@ class Context:
         self.read_data = {}
         self.spheres = []
 
-        # init empty to satisfy linter, I suppose
+
         self.gamespackage = {}
         self.checksums = {}
         self.item_name_groups = {}
@@ -329,7 +329,7 @@ class Context:
 
         self._load_game_data()
 
-    # Data package retrieval
+
     def _load_game_data(self):
         import worlds
         self.gamespackage = worlds.network_data_package["games"]
@@ -342,7 +342,7 @@ class Context:
             self.non_hintable_names[world_name] = world.hint_blacklist
 
         for game_package in self.gamespackage.values():
-            # remove groups from data sent to clients
+
             del game_package["item_name_groups"]
             del game_package["location_name_groups"]
 
@@ -362,7 +362,7 @@ class Context:
         archipelago_item_names = self.item_names["Archipelago"]
         archipelago_location_names = self.location_names["Archipelago"]
         for game in [game_name for game_name in self.gamespackage if game_name != "Archipelago"]:
-            # Add Archipelago items and locations to each data package.
+
             self.item_names[game].update(archipelago_item_names)
             self.location_names[game].update(archipelago_location_names)
 
@@ -372,7 +372,7 @@ class Context:
     def location_names_for_game(self, game: str) -> typing.Optional[typing.Dict[str, int]]:
         return self.gamespackage[game]["location_name_to_id"] if game in self.gamespackage else None
 
-    # General networking
+
     async def send_msgs(self, endpoint: Endpoint, msgs: typing.Iterable[dict]) -> bool:
         if not endpoint.socket or not endpoint.socket.open:
             return False
@@ -465,7 +465,7 @@ class Context:
                                    [{"cmd": "PrintJSON", "data": [{ "text": text }], **additional_arguments}
                                     for text in texts]))
 
-    # loading
+
     def load(self, multidatapath: str, use_embedded_server_options: bool = False):
         if multidatapath.lower().endswith(".zip"):
             import zipfile
@@ -494,7 +494,7 @@ class Context:
               use_embedded_server_options: bool):
 
         self.read_data = {}
-        # there might be a better place to put this.
+
         self.read_data["race_mode"] = lambda: decoded_obj.get("race_mode", 0)
         mdata_ver = decoded_obj["minimum_versions"]["server"]
         if mdata_ver > version_tuple:
@@ -532,21 +532,21 @@ class Context:
         self.seed_name = decoded_obj["seed_name"]
         self.random.seed(self.seed_name)
         self.connect_names = decoded_obj['connect_names']
-        self.locations = LocationStore(decoded_obj.pop("locations"))  # pre-emptively free memory
+        self.locations = LocationStore(decoded_obj.pop("locations"))
         self.slot_data = decoded_obj['slot_data']
         for slot, data in self.slot_data.items():
             self.read_data[f"slot_data_{slot}"] = lambda data=data: data
         self.er_hint_data = {int(player): {int(address): name for address, name in loc_data.items()}
                              for player, loc_data in decoded_obj["er_hint_data"].items()}
 
-        # load start inventory:
+
         for slot, item_codes in decoded_obj["precollected_items"].items():
             self.start_inventory[slot] = [NetworkItem(item_code, -2, 0) for item_code in item_codes]
 
         for slot, hints in decoded_obj["precollected_hints"].items():
             self.hints[0, slot].update(hints)
 
-        # declare slots that aren't players as done
+
         for slot, slot_info in self.slot_info.items():
             if slot_info.type.always_goal:
                 for team in self.clients:
@@ -556,7 +556,7 @@ class Context:
             server_options = decoded_obj.get("server_options", {})
             self._set_options(server_options)
 
-        # embedded data package
+
         for game_name, data in decoded_obj.get("datapackage", {}).items():
             if game_name in game_data_packages:
                 data = game_data_packages[game_name]
@@ -566,17 +566,17 @@ class Context:
             if "location_name_groups" in data:
                 self.location_name_groups[game_name] = data["location_name_groups"]
                 del data["location_name_groups"]
-            del data["item_name_groups"]  # remove from data package, but keep in self.item_name_groups
+            del data["item_name_groups"]
         self._init_game_data()
         for game_name, data in self.item_name_groups.items():
             self.read_data[f"item_name_groups_{game_name}"] = lambda lgame=game_name: self.item_name_groups[lgame]
         for game_name, data in self.location_name_groups.items():
             self.read_data[f"location_name_groups_{game_name}"] = lambda lgame=game_name: self.location_name_groups[lgame]
 
-        # sorted access spheres
+
         self.spheres = decoded_obj.get("spheres", [])
 
-    # saving
+
 
     def save(self, now=False) -> bool:
         if self.saving:
@@ -591,7 +591,7 @@ class Context:
 
     def _save(self, exit_save: bool = False) -> bool:
         try:
-            # Does not use Utils.restricted_dumps because we'd rather make a save than not make one
+
             encoded_save = pickle.dumps(self.get_save())
             with open(self.save_filename, "wb") as f:
                 f.write(zlib.compress(encoded_save))
@@ -622,7 +622,7 @@ class Context:
     def _start_async_saving(self, atexit_save: bool = True):
         if not self.auto_saver_thread:
             def save_regularly():
-                # time.time() is platform dependent, so using the expensive datetime method instead
+
                 def get_datetime_second():
                     now = datetime.datetime.now()
                     return now.second + now.microsecond * 0.000001
@@ -640,7 +640,7 @@ class Context:
                         self.logger.info(f"Saving failed. Retry in {self.auto_save_interval} seconds.")
                     else:
                         self.save_dirty = False
-                if not atexit_save:  # if atexit is used, that keeps a reference anyway
+                if not atexit_save:
                     queue_gc()
 
             self.auto_saver_thread = threading.Thread(target=save_regularly, daemon=True)
@@ -648,7 +648,7 @@ class Context:
 
             if atexit_save:
                 import atexit
-                atexit.register(self._save, True)  # make sure we save on exit too
+                atexit.register(self._save, True)
 
     def get_save(self) -> dict:
         self.recheck_hints()
@@ -716,12 +716,12 @@ class Context:
 
         if "stored_data" in savedata:
             self.stored_data = savedata["stored_data"]
-        # count items and slots from lists for items_handling = remote
+
         self.logger.info(
             f'Loaded save file with {sum([len(v) for k, v in self.received_items.items() if k[2]])} received items '
             f'for {sum(k[2] for k in self.received_items)} players')
 
-    # rest
+
 
     def get_hint_cost(self, slot):
         if self.hint_cost:
@@ -733,9 +733,9 @@ class Context:
         """Refreshes the hints for the specified team/slot. Providing 'None' for either team or slot"""
         for hint_team, hint_slot in self.hints:
             if team != hint_team and team is not None:
-                continue  # Check specified team only, all if team is None
+                continue
             if slot != hint_slot and slot is not None:
-                continue  # Check specified slot only, all if slot is None
+                continue
             new_hints: typing.Set[Hint] = set()
             for hint in self.hints[hint_team, hint_slot]:
                 new_hint = hint.re_check(self, hint_team)
@@ -774,7 +774,7 @@ class Context:
         for key, value in server_options.items():
             data_type = self.simple_options.get(key, None)
             if data_type is not None:
-                if value not in {False, True, None}:  # some can be boolean OR text, such as password
+                if value not in {False, True, None}:
                     try:
                         value = data_type(value)
                     except Exception as e:
@@ -811,9 +811,9 @@ class Context:
             if not hint.local and data not in concerns[hint.finding_player]:
                 concerns[hint.finding_player].append(data)
 
-            # For !hint use cases, only hints that were not already found at the time of creation should be rem...
+
             if not hint.found or persist_even_if_found:
-                # since hints are bidirectional, finding player and receiving player,
+
                 if hint not in self.hints[team, hint.finding_player]:
                     self.hints[team, hint.finding_player].add(hint)
                     new_hint_events.add(hint.finding_player)
@@ -844,7 +844,7 @@ class Context:
             self.hints[team, slot].remove(old_hint)
             self.hints[team, slot].add(new_hint)
     
-    # "events"
+
 
     def on_goal_achieved(self, client: Client):
         finished_msg = f'{self.get_aliased_name(client.team, client.slot)} (Team #{client.team + 1})' \
@@ -854,7 +854,7 @@ class Context:
             collect_player(self, client.team, client.slot)
         if "auto" in self.release_mode:
             release_player(self, client.team, client.slot)
-        self.save()  # save goal completion flag
+        self.save()
 
     def on_new_hint(self, team: int, slot: int):
         self.on_changed_hints(team, slot)
@@ -916,7 +916,7 @@ async def on_client_connected(ctx: Context, client: Client):
         'cmd': 'RoomInfo',
         'password': bool(ctx.password),
         'games': games,
-        # tags are for additional features in the communication.
+
         'tags': ctx.tags,
         'version': version_tuple,
         'generator_version': ctx.generator_version,
@@ -999,7 +999,7 @@ async def on_client_left(ctx: Context, client: Client):
 async def countdown(ctx: Context, timer: int):
     ctx.broadcast_text_all(f"[Server]: Starting countdown of {timer}s", {"type": "Countdown", "countdown": timer})
     if ctx.countdown_timer:
-        ctx.countdown_timer = timer  # timer is already running, set it to a different time
+        ctx.countdown_timer = timer
     else:
         ctx.countdown_timer = timer
         while ctx.countdown_timer > 0:
@@ -1125,16 +1125,16 @@ def register_location_checks(ctx: Context, team: int, slot: int, locations: typi
                              count_activity: bool = True):
     slot_locations = ctx.locations[slot]
     new_locations = set(locations) - ctx.location_checks[team, slot]
-    new_locations.intersection_update(slot_locations)  # ignore location IDs unknown to this multidata
+    new_locations.intersection_update(slot_locations)
     if new_locations:
         if count_activity:
             ctx.client_activity_timers[team, slot] = datetime.datetime.now(datetime.timezone.utc)
 
         sortable: list[tuple[int, int, int, int]] = []
         for location in new_locations:
-            # extract all fields to avoid runtime overhead in LocationStore
+
             item_id, target_player, flags = slot_locations[location]
-            # sort/group by receiver and item
+
             sortable.append((target_player, item_id, location, flags))
 
         info_texts: list[dict[str, typing.Any]] = []
@@ -1146,7 +1146,7 @@ def register_location_checks(ctx: Context, team: int, slot: int, locations: typi
                 team + 1, ctx.player_names[(team, slot)], ctx.item_names[ctx.slot_info[target_player].game][item_id],
                 ctx.player_names[(team, target_player)], ctx.location_names[ctx.slot_info[slot].game][location]))
             if len(info_texts) >= 140:
-                # split into chunks that are close to compression window of 64K but not too big on the wire
+
                 ctx.broadcast_team(team, info_texts)
                 info_texts.clear()
             info_texts.append(json_format_send_event(new_item, target_player))
@@ -1159,7 +1159,7 @@ def register_location_checks(ctx: Context, team: int, slot: int, locations: typi
         ctx.broadcast(ctx.clients[team][slot], [{
             "cmd": "RoomUpdate",
             "hint_points": get_slot_points(ctx, team, slot),
-            "checked_locations": new_locations,  # send back new checks only
+            "checked_locations": new_locations,
         }])
         updated_slots: typing.Set[tuple[int, int]] = set()
         ctx.recheck_hints(team, slot, updated_slots)
@@ -1188,7 +1188,7 @@ def collect_hints(ctx: Context, team: int, slot: int, item: typing.Union[int, st
             found = location_id in ctx.location_checks[team, finding_player]
             entrance = ctx.er_hint_data.get(finding_player, {}).get(location_id, "")
 
-            hint_status = status  # Assign again because we're in a for loop
+            hint_status = status
             if found:
                 hint_status = HintStatus.HINT_FOUND
             elif hint_status is None:
@@ -1287,7 +1287,7 @@ class CommandMeta(type):
 
 
 _Return = typing.TypeVar("_Return")
-# TODO: when python 3.10 is lowest supported, typing.ParamSpec
+
 
 
 def mark_raw(function: typing.Callable[[typing.Any], _Return]) -> typing.Callable[[typing.Any], _Return]:
@@ -1309,7 +1309,7 @@ class CommandProcessor(metaclass=CommandMeta):
         try:
             try:
                 command = shlex.split(raw, comments=False)
-            except ValueError:  # most likely: "ValueError: No closing quotation"
+            except ValueError:
                 command = raw.split()
             basecommand = command[0]
             if basecommand[0] == self.marker:
@@ -1317,14 +1317,14 @@ class CommandProcessor(metaclass=CommandMeta):
                 if not method:
                     self._error_unknown_command(basecommand[1:])
                 else:
-                    if getattr(method, "raw_text", False):  # method is requesting unprocessed text data
+                    if getattr(method, "raw_text", False):
                         arg = raw.split(maxsplit=1)
                         if len(arg) > 1:
-                            return method(self, arg[1])  # argument text was found, so pass it along
+                            return method(self, arg[1])
                         else:
-                            return method(self)  # argument may be optional, try running without args
+                            return method(self)
                     else:
-                        return method(self, *command[1:])  # pass each word as argument
+                        return method(self, *command[1:])
             else:
                 self.default(raw)
         except Exception as e:
@@ -1383,7 +1383,7 @@ class CommonCommandProcessor(CommandProcessor):
         """List all current options. Warning: lists password."""
         self.output("Current options:")
         for option in self.ctx.simple_options:
-            if option == "server_password" and self.marker == "!":  # Do not display the server password to the client.
+            if option == "server_password" and self.marker == "!":
                 self.output(f"Option server_password is set to {('*' * random.randint(4, 16))}")
             else:
                 self.output(f"Option {option} is set to {getattr(self.ctx, option)}")
@@ -1409,7 +1409,7 @@ class ClientMessageProcessor(CommonCommandProcessor):
         self.ctx.notify_client_multiple(self.client, texts, {"type": "CommandResult"})
 
     def default(self, raw: str):
-        pass  # default is client sending just text
+        pass
 
     def is_authenticated(self):
         return self.ctx.commandprocessor.client == self.client
@@ -1420,10 +1420,10 @@ class ClientMessageProcessor(CommonCommandProcessor):
 
         output = f"!admin {command}"
         if output.lower().startswith(
-                "!admin login"):  # disallow others from seeing the supplied password, whether it is correct.
+                "!admin login"):
             output = f"!admin login {('*' * random.randint(4, 16))}"
         elif output.lower().startswith(
-                # disallow others from knowing what the new remote administration password is.
+
                 "!admin /option server_password"):
             output = f"!admin /option server_password {('*' * random.randint(4, 16))}"
         self.ctx.broadcast_text_all(self.ctx.get_aliased_name(self.client.team, self.client.slot) + ': ' + output,
@@ -1486,7 +1486,7 @@ class ClientMessageProcessor(CommonCommandProcessor):
             self.output("Sorry, client item releasing has been disabled on this server. "
                         "You can ask the server admin for a /release")
             return False
-        else:  # is auto or goal
+        else:
             if self.ctx.client_game_state[self.client.team, self.client.slot] == ClientStatus.CLIENT_GOAL:
                 release_player(self.ctx, self.client.team, self.client.slot)
                 return True
@@ -1505,7 +1505,7 @@ class ClientMessageProcessor(CommonCommandProcessor):
             self.output(
                 "Sorry, client collecting has been disabled on this server. You can ask the server admin for a /collect")
             return False
-        else:  # is auto or goal
+        else:
             if self.ctx.client_game_state[self.client.team, self.client.slot] == ClientStatus.CLIENT_GOAL:
                 collect_player(self.ctx, self.client.team, self.client.slot)
                 return True
@@ -1546,7 +1546,7 @@ class ClientMessageProcessor(CommonCommandProcessor):
             self.output(
                 "Sorry, !remaining has been disabled on this server.")
             return False
-        else:  # is goal
+        else:
             if self.ctx.client_game_state[self.client.team, self.client.slot] == ClientStatus.CLIENT_GOAL:
                 rest_locations = get_remaining(self.ctx, self.client.team, self.client.slot)
                 if rest_locations:
@@ -1571,7 +1571,7 @@ class ClientMessageProcessor(CommonCommandProcessor):
             names = [self.ctx.location_names[game][location] for location in locations]
             if filter_text:
                 location_groups = self.ctx.location_name_groups[self.ctx.games[self.client.slot]]
-                if filter_text in location_groups:  # location group name
+                if filter_text in location_groups:
                     names = [name for name in names if name in location_groups[filter_text]]
                 else:
                     names = [name for name in names if filter_text in name]
@@ -1596,7 +1596,7 @@ class ClientMessageProcessor(CommonCommandProcessor):
             names = [self.ctx.location_names[game][location] for location in locations]
             if filter_text:
                 location_groups = self.ctx.location_name_groups[self.ctx.games[self.client.slot]]
-                if filter_text in location_groups:  # location group name
+                if filter_text in location_groups:
                     names = [name for name in names if name in location_groups[filter_text]]
                 else:
                     names = [name for name in names if filter_text in name]
@@ -1700,21 +1700,21 @@ class ClientMessageProcessor(CommonCommandProcessor):
                 if hint_name in self.ctx.non_hintable_names[game]:
                     self.output(f"Sorry, \"{hint_name}\" is marked as non-hintable.")
                     hints = []
-                elif not for_location and hint_name in self.ctx.item_name_groups[game]:  # item group name
+                elif not for_location and hint_name in self.ctx.item_name_groups[game]:
                     hints = []
                     for item_name in self.ctx.item_name_groups[game][hint_name]:
-                        if item_name in self.ctx.item_names_for_game(game):  # ensure item has an ID
+                        if item_name in self.ctx.item_names_for_game(game):
                             hints.extend(collect_hints(self.ctx, self.client.team, self.client.slot, item_name))
-                elif not for_location and hint_name in self.ctx.item_names_for_game(game):  # item name
+                elif not for_location and hint_name in self.ctx.item_names_for_game(game):
                     hints = collect_hints(self.ctx, self.client.team, self.client.slot, hint_name)
-                elif hint_name in self.ctx.location_name_groups[game]:  # location group name
+                elif hint_name in self.ctx.location_name_groups[game]:
                     hints = []
                     for loc_name in self.ctx.location_name_groups[game][hint_name]:
                         if loc_name in self.ctx.location_names_for_game(game):
                             hints.extend(
                                 collect_hint_location_name(self.ctx, self.client.team, self.client.slot, loc_name)
                             )
-                else:  # location name
+                else:
                     hints = collect_hint_location_name(self.ctx, self.client.team, self.client.slot, hint_name)
 
             else:
@@ -1730,17 +1730,17 @@ class ClientMessageProcessor(CommonCommandProcessor):
             if new_hints:
                 found_hints = [hint for hint in new_hints if hint.found]
                 not_found_hints = [hint for hint in new_hints if not hint.found]
-                if not not_found_hints:  # everything's been found, no need to pay
+                if not not_found_hints:
                     can_pay = 1000
                 elif cost:
-                    can_pay = int((points_available // cost) > 0)  # limit to 1 new hint per call
+                    can_pay = int((points_available // cost) > 0)
                 else:
                     can_pay = 1000
 
                 self.ctx.random.shuffle(not_found_hints)
-                # By popular vote, make hints prefer non-local placements
+
                 not_found_hints.sort(key=lambda hint: int(hint.receiving_player != hint.finding_player))
-                # By another popular vote, prefer early sphere
+
                 not_found_hints.sort(key=lambda hint: self.ctx.get_sphere(hint.finding_player, hint.location),
                                      reverse=True)
 
@@ -1857,7 +1857,7 @@ async def process_client_cmd(ctx: Context, client: Client, args: dict):
             except (ValueError, TypeError):
                 errors.add('InvalidItemsHandling')
 
-        # only exact version match allowed
+
         if ctx.compatibility == 0 and args['version'] != version_tuple:
             errors.add('IncompatibleVersion')
         if errors:
@@ -1866,9 +1866,9 @@ async def process_client_cmd(ctx: Context, client: Client, args: dict):
         else:
             team, slot = ctx.connect_names[args['name']]
             if client.auth and client.team is not None and client.slot in ctx.clients[client.team]:
-                ctx.clients[team][slot].remove(client)  # re-auth, remove old entry
+                ctx.clients[team][slot].remove(client)
                 if client.team != team or client.slot != slot:
-                    client.auth = False  # swapping Team/Slot
+                    client.auth = False
             client.team = team
             client.slot = slot
 
@@ -1877,7 +1877,7 @@ async def process_client_cmd(ctx: Context, client: Client, args: dict):
             client.version = args['version']
             client.tags = args['tags']
             client.no_locations = bool(client.tags & _non_game_messages.keys())
-            # set NoText for old PopTracker clients that predate the tag to save traffic
+
             client.no_text = "NoText" in client.tags or ("PopTracker" in client.tags and client.version < (0, 5, 1))
             connected_packet = {
                 "cmd": "Connected",
@@ -1894,7 +1894,7 @@ async def process_client_cmd(ctx: Context, client: Client, args: dict):
             if (start_inventory or items) and not client.no_items:
                 reply.append({"cmd": 'ReceivedItems', "index": 0, "items": start_inventory + items})
                 client.send_index = len(start_inventory) + len(items)
-            if not client.auth:  # if this was a Re-Connect, don't print to console
+            if not client.auth:
                 client.auth = True
                 await on_client_joined(ctx, client)
             if args.get("slot_data", True):
@@ -1908,7 +1908,7 @@ async def process_client_cmd(ctx: Context, client: Client, args: dict):
                      if name in set(args.get("games", []))}
             await ctx.send_msgs(client, [{"cmd": "DataPackage",
                                           "data": {"games": games}}])
-        # TODO: remove exclusions behaviour around 0.5.0
+
         elif exclusions:
             exclusions = set(exclusions)
             games = {name: game_data for name, game_data in ctx.gamespackage.items()
@@ -2044,7 +2044,7 @@ async def process_client_cmd(ctx: Context, client: Client, args: dict):
 
                 hints += collect_hint_location_id(ctx, client.team, location_player, location, status)
 
-            # As of writing this code, only_new=True does not update status for existing hints
+
             ctx.notify_hints(client.team, hints, only_new=True, persist_even_if_found=True)
             ctx.save()
         
@@ -2060,7 +2060,7 @@ async def process_client_cmd(ctx: Context, client: Client, args: dict):
                 return
             hint = ctx.get_hint(client.team, player, location)
             if not hint:
-                return  # Ignored safely
+                return
             if client.slot not in ctx.slot_set(hint.receiving_player):
                 await ctx.send_msgs(client,
                                     [{'cmd': 'InvalidPacket', "type": "arguments", "text": 'UpdateHint: No Permission',
@@ -2167,10 +2167,10 @@ async def process_client_cmd(ctx: Context, client: Client, args: dict):
 
 def update_client_status(ctx: Context, client: Client, new_status: ClientStatus):
     current = ctx.client_game_state[client.team, client.slot]
-    if current != ClientStatus.CLIENT_GOAL:  # can't undo goal completion
+    if current != ClientStatus.CLIENT_GOAL:
         if new_status == ClientStatus.CLIENT_GOAL:
             ctx.on_goal_achieved(client)
-            # if player has yet to ever connect to the server, they will not be in client_game_state
+
             if all(player in ctx.client_game_state and ctx.client_game_state[player] == ClientStatus.CLIENT_GOAL
                    for player in ctx.player_names
                    if player[0] == client.team and player[1] != client.slot):
@@ -2250,19 +2250,19 @@ class ServerCommandProcessor(CommonCommandProcessor):
 
     def resolve_player(self, input_name: str) -> typing.Optional[typing.Tuple[int, int, str]]:
         """ returns (team, slot, player name) """
-        # TODO: clean up once we disallow multidata < 0.3.6, which has CI unique names
+
         for (team, slot), name in self.ctx.player_names.items():
             if name == input_name:
                 return team, slot, name
 
-        # if no case-sensitive match, then match without case only if there's only 1 match
+
         input_lower = input_name.lower()
         match: typing.Optional[typing.Tuple[int, int, str]] = None
         for (team, slot), name in self.ctx.player_names.items():
             lowered = name.lower()
             if lowered == input_lower:
                 if match:
-                    return None  # ambiguous input_name
+                    return None
                 match = (team, slot, name)
         return match
 
@@ -2411,9 +2411,9 @@ class ServerCommandProcessor(CommonCommandProcessor):
                 if game in self.ctx.item_name_groups and item in self.ctx.item_name_groups[game]:
                     hints = []
                     for item_name_from_group in self.ctx.item_name_groups[game][item]:
-                        if item_name_from_group in self.ctx.item_names_for_game(game):  # ensure item has an ID
+                        if item_name_from_group in self.ctx.item_names_for_game(game):
                             hints.extend(collect_hints(self.ctx, team, slot, item_name_from_group))
-                else:  # item name or id
+                else:
                     hints = collect_hints(self.ctx, team, slot, item)
 
                 if hints:
@@ -2522,7 +2522,7 @@ async def console(ctx: Context):
     worker = Utils.stream_input(sys.stdin, queue)
     while not ctx.exit_event.is_set():
         try:
-            # I don't get why this while loop is needed. Works fine without it on clients,
+
             while queue.qsize() == 0:
                 await asyncio.sleep(0.05)
                 if not worker.is_alive():
@@ -2660,7 +2660,7 @@ async def main(args: argparse.Namespace):
                 if not isinstance(e, ImportError):
                     logging.error(f"Failed to load tkinter ({e})")
                 logging.info("Pass a multidata filename on command line to run headless.")
-                # when cx_Freeze'd the built-in exit is not available, so we import sys.exit instead
+
                 import sys
                 sys.exit(1)
             raise

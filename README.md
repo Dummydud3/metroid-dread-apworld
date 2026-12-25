@@ -42,3 +42,4 @@ Healthy Hub installs skip the wizard. Node.js **≥18** is required (Node **26**
 First Hub launch may still install Electron deps via npm when needed.
 
 If the room has a password, the URI/client may prompt you for it.
+

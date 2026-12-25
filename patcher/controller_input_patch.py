@@ -8,18 +8,18 @@ input can use another slot, so pause-map actions must include those slots too.
 import struct
 from pathlib import Path
 
-# Map build IDs to Lua input helpers and controller readers.
-# Include the 256-byte NSO header in IPS32 offsets.
+
+
 BUILDS = {
     "49161D9CCBC15DF944D0B6278A3C446C006B0BE8":
-        (0x10525F0, 0x11F3630, 0x11F3640, 0x1060730),  # Game version 1.0.0.
+        (0x10525F0, 0x11F3630, 0x11F3640, 0x1060730),
     "646761F643AFEBB379EDD5E6A5151AF2CEF93DC1":
-        (0x10943A0, 0x12393D0, 0x12393E0, 0x10A25F0),  # Game version 2.1.0.
+        (0x10943A0, 0x12393D0, 0x12393E0, 0x10A25F0),
 }
 
-# Save registers and read controller IDs 0 through 7.
-# Combine their buttons with handheld ID 32 and return the mask to Lua.
-# Store controller state on the stack; adjust call addresses below.
+
+
+
 _READER = bytes.fromhex(
     "fd7bbaa9fd030091f35301a9f51300f9f30300aa140080d215008052"
     "f52b00b9e0c30091e1a3009106840694e81f40f9940208aab5060011"
@@ -68,7 +68,7 @@ def extend_controller_reader(data: bytes, build_id: str) -> bytes:
         size = int.from_bytes(data[pos + 4:pos + 6], "big")
         pos += 6
         if size == 0:
-            pos += 3  # Read the repeat count and byte; current ODR records do not use this.
+            pos += 3
         else:
             pos += size
         if pos > len(data):
@@ -97,7 +97,7 @@ def install_controller_input_patch(patch_dir: Path) -> int:
             updated.append((path, extend_controller_reader(path.read_bytes(), build_id)))
     if not updated:
         raise ValueError(f"No supported ODR controller IPS patches in {patch_dir}")
-    # Check all game versions before writing any files.
+
     for path, data in updated:
         path.write_bytes(data)
     return len(updated)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-# Use the same trick fields and levels as the Hub and Options.py.
+
 TRICK_KEYS: Tuple[str, ...] = (
     "knowledge_tricks",
     "movement_tricks",
@@ -138,8 +138,8 @@ def find_min_trick_alt(world, budget: int) -> Optional[List[Dict[str, Any]]]:
     if not ok_max:
         return None
 
-    # Try one trick first.
-    best_single: Optional[Tuple[int, int, str, int]] = None  # Store the change, level, key, and level.
+
+    best_single: Optional[Tuple[int, int, str, int]] = None
     for key in TRICK_KEYS:
         cur = baseline[key]
         if cur >= 5:
@@ -157,19 +157,19 @@ def find_min_trick_alt(world, budget: int) -> Optional[List[Dict[str, Any]]]:
         _k, _lvl = best_single[2], best_single[3]
         return _entries([(_k, _lvl)])
 
-    # Try all tricks at maximum, then lower each as far as possible.
+
     state = dict(all_max)
     apply(state)
     for key in TRICK_KEYS:
         if state[key] <= baseline[key]:
             continue
         kept = state[key]
-        # First try removing this trick entirely.
+
         state[key] = baseline[key]
         apply(state)
         if _budget_meets(world, budget):
             continue
-        # Choose the lowest working level.
+
         found_lvl = kept
         for level in range(baseline[key] + 1, kept + 1):
             state[key] = level

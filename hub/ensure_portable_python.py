@@ -17,7 +17,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 from worlds.metroid_bread.shared.win_subprocess import run_hidden
 
-# Use this fixed python-build-standalone release until updated.
+
 PBS_TAG = "20251209"
 PBS_CPYTHON = "3.12.12"
 PBS_DOWNLOAD_BASE = (
@@ -64,7 +64,7 @@ def resolve_portable_python_url(
 ) -> Tuple[str, str]:
     """Return (url, filename) for the install_only CPython 3.12 archive."""
     name = pbs_asset_name(plat, machine)
-    # Build the download URL directly to avoid GitHub API limits.
+
     return PBS_DOWNLOAD_BASE + name, name
 
 
@@ -98,7 +98,7 @@ def find_python_in_dir(root: Path) -> Optional[Path]:
             p = root / name
             if p.is_file():
                 return p
-        # Find the python folder in the standalone download.
+
         for name in ("python.exe", "python3.exe"):
             p = root / "python" / name
             if p.is_file():
@@ -133,7 +133,7 @@ def find_tcl_tk_library_dirs(python_exe: Path) -> Tuple[Optional[Path], Optional
     search_roots = (
         prefix / "tcl",
         prefix / "lib",
-        prefix / "Library" / "lib",  # Handle the folder layout used by conda.
+        prefix / "Library" / "lib",
     )
     tcl_dir: Optional[Path] = None
     tk_dir: Optional[Path] = None
@@ -172,7 +172,7 @@ def _flatten_extracted_python(extract_root: Path, dest: Path) -> Path:
     """install_only archives contain a top-level ``python/`` directory."""
     src = extract_root / "python"
     if not src.is_dir():
-        # Use the extracted root when it already contains Python.
+
         if find_python_in_dir(extract_root):
             src = extract_root
         else:
@@ -237,7 +237,7 @@ def try_windows_official_silent_install(
     """Alternate Windows path: official amd64 installer with TargetDir under tools/."""
     if os.name != "nt":
         return False
-    # Use a recent official Python 3.12 installer.
+
     installer_url = (
         "https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe"
     )
@@ -291,7 +291,7 @@ def python_cmd_tkinter_probe(
         return False, "empty python command"
     py = Path(cmd[0])
     merged = tcl_tk_environ_for_python(py, env if env is not None else os.environ)
-    # Keep PYTHONPATH from loading a broken tkinter copy.
+
     merged.pop("PYTHONPATH", None)
     probe = (
         "import os, sys\n"
@@ -375,7 +375,7 @@ def install_portable_python312(
     last_error = ""
     url, filename = resolve_portable_python_url()
 
-    # Try standalone Python with Tcl/Tk included first.
+
     try:
         _install_pbs_into(dest, log=log)
         py = find_python_in_dir(dest)
@@ -398,7 +398,7 @@ def install_portable_python312(
         _log(log, last_error)
         shutil.rmtree(dest, ignore_errors=True)
 
-    # Then try the official Windows installer with Tcl/Tk.
+
     if require_tkinter and allow_official_silent and os.name == "nt":
         _log(log, "Trying official Python 3.12 installer with Include_tcltk=1 …")
         if try_windows_official_silent_install(dest, log=log, include_tcltk=True):
@@ -415,7 +415,7 @@ def install_portable_python312(
         else:
             last_error = last_error or "Official silent installer failed."
 
-    # Without Tk, keep the older client-only install options.
+
     if not require_tkinter:
         if allow_official_silent and try_windows_official_silent_install(
             dest, log=log, include_tcltk=False
@@ -427,7 +427,7 @@ def install_portable_python312(
             return True, "Installed Python 3.12 via winget (system PATH)."
 
     if allow_winget_fallback and require_tkinter and try_winget_install_python(log=log):
-        # Check that Python and Tk work before reporting success.
+
         for candidate in (
             shutil.which("python3.12"),
             shutil.which("python"),
@@ -435,7 +435,7 @@ def install_portable_python312(
         ):
             if not candidate:
                 continue
-            # Use py -3.12, not py without a version.
+
             if Path(candidate).stem.lower() == "py":
                 continue
             ok, _ = python_cmd_tkinter_probe([candidate])

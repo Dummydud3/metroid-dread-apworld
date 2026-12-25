@@ -17,18 +17,18 @@ from pathlib import Path
 from typing import Any
 
 
-# Find the Archipelago source root.
+
 ROOT = Path(__file__).resolve().parents[4]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 GAME = "Metroid Bread"
 
-# Load Fill only after all world packages have loaded.
+
 _AP: dict[str, Any] | None = None
 _QUIET = False
 
-# Test on/off settings that affect generation; leave out Pulse Radar.
+
 TOGGLE_KEYS = (
     "include_boss_pickups",
     "early_morph_ball",
@@ -41,7 +41,7 @@ TOGGLE_KEYS = (
     "reverse_grapple_block",
 )
 
-# Treat choices with two values as on/off settings.
+
 CHOICE_KEYS = (
     ("door_lock_rando", ("vanilla", "individual_doors")),
     ("transport_rando", ("off", "randomized")),
@@ -87,12 +87,12 @@ def bootstrap_ap() -> dict[str, Any]:
     if _AP is not None:
         return _AP
 
-    # Load world packages before importing Fill.
+
     from worlds.AutoWorld import AutoWorldRegister, call_all  # noqa: WPS433
     if GAME not in AutoWorldRegister.world_types:
         raise RuntimeError(f"{GAME!r} is not registered. Is worlds/metroid_bread present?")
 
-    # Fill can now be imported safely.
+
     from Fill import distribute_items_restrictive  # noqa: WPS433
     from test.general import gen_steps, setup_multiworld  # noqa: WPS433
 
@@ -210,7 +210,7 @@ def main(argv: list[str] | None = None) -> int:
         done |= load_done_indices(fail_path)
         print(f"Resume: {len(done)} already logged")
 
-    # Load modules and RDV data once before timing the loop.
+
     print("Warming Archipelago + Metroid Bread world…")
     print("(first import loads all worlds — wait for Warm gen line)")
     bootstrap_ap()

@@ -53,7 +53,7 @@ TOKEN_TO_REGION = {
     "commander": "Itorash",
 }
 
-# Map BMMAP icon IDs to types and labels; keep item tanks on their own layer.
+
 ICON_META: Dict[str, Tuple[str, str]] = {
     "UsableStationSave": ("save", "Save Station"),
     "UsableStationMap": ("map", "Map Station"),
@@ -292,12 +292,12 @@ def classify_icon(icon_id: str) -> Optional[Tuple[str, str]]:
 def dest_from_actor_name(name: str) -> str:
     """Guess the far side of a transport from its actor / sign name."""
     compact = str(name or "").lower().replace("-", "_")
-    # Use the named fromX endpoint first.
+
     for token, region in TOKEN_TO_REGION.items():
         if f"from{token}" in compact.replace("_", ""):
             return region
     hits = [region for token, region in TOKEN_TO_REGION.items() if token in compact]
-    # Use a unique name match, such as elevator_baselab_000 for Dairon.
+
     if len(set(hits)) == 1:
         return hits[0]
     return ""

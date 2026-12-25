@@ -20,15 +20,15 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-# Add the client and AP folders to the import paths.
+
 _WORLD_DIR = Path(__file__).resolve().parents[1]
 
-# Skip ModuleUpdate prompts because the Hub has no console input.
+
 if "--electron" in sys.argv or "--nogui" in sys.argv:
     os.environ["SKIP_REQUIREMENTS_UPDATE"] = "1"
 os.environ.setdefault("SKIP_REQUIREMENTS_UPDATE", "1")
 
-# Use the shared path helper when starting this file directly.
+
 if str(_WORLD_DIR) not in sys.path:
     sys.path.insert(0, str(_WORLD_DIR))
 try:
@@ -71,7 +71,7 @@ except Exception:
         except Exception:
             pass
 
-# Load pkg_resources first to avoid a blocked ModuleUpdate prompt.
+
 try:
     import pkg_resources  # noqa: F401
 except ImportError:
@@ -89,7 +89,7 @@ except ImportError:
             file=sys.stderr,
         )
 
-# Install only the client requirements in the Hub's Python environment.
+
 try:
     import ModuleUpdate as _ModuleUpdate
 
@@ -122,7 +122,7 @@ from CommonClient import (
 try:
     from CommonClient import handle_url_arg
 except ImportError:
-    # Support Connect on older CommonClient versions.
+
     def handle_url_arg(args, parser=None):  # type: ignore[misc]
         return args
 from MultiServer import mark_raw
@@ -142,14 +142,14 @@ except ImportError:  # pragma: no cover
 logger = logging.getLogger("MetroidBread")
 
 DREAD_PORT = 6969
-# Send status lines that the Electron UI can read.
+
 UI_EVENT_PREFIX = "@@APUI@@"
-# Add log levels for the Hub's Log panel.
+
 UI_LOG_PREFIX = "@@APLOG@@"
 
-# Write a diagnostic file in Archipelago's logs folder.
+
 DREAD_DIAG_LOG_FILENAME = "metroid_bread_client.log"
-DREAD_DIAG_LOG_MAX_BYTES = 8 * 1024 * 1024  # Start a new log file after 8 MB.
+DREAD_DIAG_LOG_MAX_BYTES = 8 * 1024 * 1024
 DREAD_DIAG_LOG_BACKUP_COUNT = 2
 _dread_diag_log_path: Optional[str] = None
 _dread_diag_logging_ready = False
@@ -184,7 +184,7 @@ def classify_dread_game_log(message: str) -> str:
     for prefix in ("AP_MAP:", "AP_VOL:"):
         if upper.startswith(prefix):
             return "debug"
-    # Treat unknown game log lines as debug messages.
+
     return "debug"
 
 
@@ -234,7 +234,7 @@ def write_dread_session_header(
         lines.append(f"layout_uuid: {layout_uuid}")
     lines.append(f"diagnostic_log: {get_dread_diag_log_path()}")
     lines.append("=" * 72)
-    # Show this in the Hub only when debug logs are enabled.
+
     log_debug("\n".join(lines))
 
 
@@ -254,7 +254,7 @@ def _configure_electron_stream_logging() -> None:
     for handler in root.handlers:
         handler.setLevel(logging.DEBUG)
         if isinstance(handler, logging.FileHandler):
-            # Keep file logs readable without UI tags.
+
             handler.setFormatter(file_fmt)
             continue
         if isinstance(handler, logging.StreamHandler):
@@ -287,7 +287,7 @@ def setup_dread_diagnostic_logging(
                 datefmt="%Y-%m-%d %H:%M:%S",
             )
         )
-        # Use the same file-log filters as Utils.init_logging.
+
         handler.addFilter(lambda record: not getattr(record, "NoFile", False))
         handler.addFilter(lambda record: "\r" not in record.getMessage())
         logging.getLogger().addHandler(handler)
@@ -302,11 +302,11 @@ def setup_dread_diagnostic_logging(
         electron_ui=electron_ui,
         reason="start",
     )
-    # Show the log path in both the file and the Hub.
+
     log_info("Writing diagnostic log to: %s", log_path)
     return log_path
 
-# Use the same colors as the AP text parser.
+
 _ELECTRON_COLOR_HEX = dict(JSONtoTextParser.color_codes)
 
 
@@ -319,7 +319,7 @@ class DreadSocketHolder:
     request_number: int
 
 
-# Use the numeric ODR values, not the characters '1' through '9'.
+
 class PacketType(IntEnum):
     PACKET_HANDSHAKE = 1
     PACKET_LOG_MESSAGE = 2
@@ -536,7 +536,7 @@ class MetroidBreadClientCommandProcessor(ClientCommandProcessor):
     async def _run_tip_force(self, lua: str):
         """Await tip-force EXEC and print the AP_TIP status to the Hub Log."""
         try:
-            # ProbeShow returns now; AddSF runs CHADO later.
+
             resp = await self.ctx.run_lua_code(lua, wait_response=True, timeout=8.0)
         except Exception as exc:
             err = str(exc).strip() or repr(exc) or type(exc).__name__
@@ -591,7 +591,7 @@ class MetroidBreadClientCommandProcessor(ClientCommandProcessor):
         parts = line.split(None, 1)
         slot = parts[0].strip()
         text = parts[1] if len(parts) > 1 else ""
-        # Escape text for a single-quoted Lua string.
+
         def _lua_sq(s: str) -> str:
             return (
                 s.replace("\\", "\\\\")
@@ -1020,7 +1020,7 @@ class MetroidBreadClientCommandProcessor(ClientCommandProcessor):
         if aid and not all(c.isalnum() or c in "_-" for c in aid):
             self.output("Error: entity name must be alphanumeric / underscore / hyphen")
             return
-        # Reload MapPaintSmoke so it works without reconnecting.
+
         default_id = "cut_fillmap_54"
         target = aid or default_id
         lua = (
@@ -1081,12 +1081,12 @@ class MetroidBreadClientCommandProcessor(ClientCommandProcessor):
         if not self.ctx.game_connected:
             self.output("Error: Not connected to Metroid Bread")
             return
-        # Use Artaria Freezer to test painting a whole room.
+
         area = (area_spec or "Freezer").strip()
         if not area or any(c in area for c in "\\\"';"):
             self.output("Error: area name looks unsafe")
             return
-        # Use the known Freezer bounds if MapAreaBounds is missing.
+
         lua = (
             "if not RL then RL = {} end\n"
             "if not RL.ProbeVisitedCells then\n"
@@ -1231,7 +1231,7 @@ class MetroidBreadClientCommandProcessor(ClientCommandProcessor):
         if not all(c.isalnum() or c == "_" for c in scen):
             self.output("Error: scenario must be alphanumeric / underscore")
             return
-        # Load the map helpers from romfs; they are too large to send at once.
+
         lua = (
             "pcall(function() Game.DoFile('system/scripts/ap_map_unlock_region.lua') end)\n"
             f'if RL and RL.MapUnlockRegionSmoke then RL.MapUnlockRegionSmoke("{scen}") '
@@ -1252,7 +1252,7 @@ class MetroidBreadClientCommandProcessor(ClientCommandProcessor):
         if not all(c.isalnum() or c in "_-" for c in aid):
             self.output("Error: actor name must be alphanumeric / underscore / hyphen")
             return
-        # Reload MapIconSmoke without reconnecting.
+
         lua = (
             "if not RL then RL = {} end\n"
             "function RL.MapIconSmoke(actorName)\n"
@@ -1305,7 +1305,7 @@ class MetroidBreadClientCommandProcessor(ClientCommandProcessor):
         if any(c in t for c in ('"', "\\", "\n", "\r")):
             self.output("Error: text must not contain quotes, backslashes, or newlines")
             return
-        # Reload MapLabelSmoke without reconnecting.
+
         key_lua = k.replace("'", "")
         text_lua = t.replace("'", "")
         lua = (
@@ -1368,7 +1368,7 @@ class MetroidBreadClientCommandProcessor(ClientCommandProcessor):
         if not self.ctx.game_connected:
             self.output("Error: Not connected to Metroid Bread. Use /connect_dread [ip]")
             return
-        # Try each Get/Set form safely and report the AP_VOL results.
+
         keep_lua = "true" if keep else "false"
         lua = (
             "if not RL then RL = {} end\n"
@@ -1506,7 +1506,7 @@ class MetroidBreadClientCommandProcessor(ClientCommandProcessor):
             "master": "fMainVolume",
         }
         prop = prop_map[channel]
-        # Try the working short volume name before the full names.
+
         lua = (
             "if not RL then RL = {} end\n"
             "function RL.VolumeSet(channel, prop, frac)\n"
@@ -1879,7 +1879,7 @@ class MetroidBreadClientCommandProcessor(ClientCommandProcessor):
 
     async def _execute_lua(self, code: str):
         try:
-            # Keep Lua errors from stopping the read loop.
+
             await self.ctx.run_lua_code(code, wait_response=False)
             self.output("Lua sent (response handled by read loop)")
         except Exception as e:
@@ -2075,7 +2075,7 @@ class MetroidBreadClientCommandProcessor(ClientCommandProcessor):
 class MetroidBreadContext(CommonContext):
     command_processor = MetroidBreadClientCommandProcessor
     game = "Metroid Bread"
-    items_handling = 0b111  # Receive all remote items.
+    items_handling = 0b111
 
     def __init__(self, server_address: Optional[str], password: Optional[str]):
         super().__init__(server_address, password)
@@ -2085,30 +2085,30 @@ class MetroidBreadContext(CommonContext):
         self._connection_lock = asyncio.Lock()
         self._run_code_lock = asyncio.Lock()
         self.game_connected = False
-        # Keep retrying the game connection until its port opens.
+
         self._dread_want_connected = False
         self._dread_connect_task: Optional[asyncio.Task] = None
         self.layout_uuid = ""
         self.version = ""
-        # Compare the seed stored in romfs with the server seed.
+
         self.game_ap_seed_id: str = ""
         self._seed_mismatch_triggered: bool = False
-        # Compare seeds once per game connection.
+
         self._seed_checked_this_connection: bool = False
 
-        # Track game state from incoming packets.
+
         self.inventory_index: Optional[int] = None
         self.received_pickups: Optional[int] = None
         self.in_cooldown = True
         self.current_scenario: Optional[str] = None
-        # Track MAINMENU, INGAME, TRANSITION, or UNKNOWN.
+
         self._game_mode: str = "UNKNOWN"
-        # Pause item grants during menus and loading.
+
         self._transition_until: float = 0.0
         self.game_reported_locations: Set[int] = set()
-        # Wait for saved pickup counts before granting items after reconnecting.
+
         self._collected_indices_synced = False
-        # True once the game reports it has been beaten since reboot.
+
         self._game_beaten_flag: bool = False
 
         self.item_id_to_name: Dict[int, str] = dict(bridge.ap_item_id_to_name())
@@ -2116,27 +2116,29 @@ class MetroidBreadContext(CommonContext):
         self.deathlink_enabled = False
         self.deathlink_client_override = False
         self.deathlink_sent_this_death = False
-        # Keep the DeathLink flag until the player respawns.
+
         self._deathlink_block_until_respawn = False
         self._deathlink_lock = asyncio.Lock()
-        # Handle each death only once.
+
         self._deathlink_handled_generation = 0
         self._deathlink_handled_deaths = 0
         self._death_poll_generation = 0
         self._death_poll_death_count = 0
-        # Count client deaths separately from the game's HUD counter.
+        self._deathlink_saved_count: Optional[int] = None
+        self._deathlink_remote_until = 0.0
+
         self.deaths_total = 0
         self.deaths_self = 0
         self.deaths_deathlink = 0
         self._death_episode_from_remote = False
-        # Remember the last local death tip to avoid repeating it.
+
         self._last_local_death_tip_body: Optional[str] = None
-        # Read death causes from Ryujinx's game reports.
+
         self._last_death_cause_line: Optional[str] = None
         self._death_cause_task: Optional[asyncio.Task] = None
         self.electron_ui = False
         self._ui_status_task: Optional[asyncio.Task] = None
-        # Load RDV logic when the tracker needs it.
+
         self._tracker_logic = None
         self._tracker_logic_error: Optional[str] = None
         self._in_logic_cache_key: Optional[tuple] = None
@@ -2150,60 +2152,60 @@ class MetroidBreadContext(CommonContext):
         self._tracker_ui_debounce_s = 0.75
         self._slot_starting_location: Optional[dict] = None
         self._slot_required_dna: int = 0
-        # Goals: 0 = Raven Beak, 1 = 100%, 2 = All Bosses.
+
         self._slot_game_goal: int = 0
         self._all_bosses_gate_task: Optional[asyncio.Task] = None
         self._slot_data: Dict[str, Any] = {}
         self._visited_scenarios: Set[str] = set()
-        # Bosses confirmed beaten by live game reports.
+
         self._game_beaten_boss_keys: Set[str] = set()
-        # Story events from the fourth GAME_STATE field.
+
         self._game_story_keys: Set[str] = set()
         self._patch_extras: Dict[str, Any] = {}
         self._slot_logic_options: Dict[str, int] = {}
         self._logic_options_source: Optional[str] = None
         self._slot_json_path: Optional[str] = None
         self._slot_save_task: Optional[asyncio.Task] = None
-        # Use inventory counts reported by the game.
+
         self._game_inventory_amounts: List[int] = []
-        # Send reachable logic areas to the Lua map painter.
+
         self.reachable_minimap_enabled = True
         self._reachable_areas_sig: Optional[tuple] = None
         self._reachable_map_task: Optional[asyncio.Task] = None
         self._reachable_map_debounce_s = 1.0
         self._reachable_map_force_pending = False
-        # Use patched text and icon labels for the map.
+
         self.map_icon_labels_enabled = True
         self._map_icon_keys: Optional[dict] = None
         self._map_icon_keys_source: Optional[str] = None
         self._map_icon_labels: Dict[str, str] = {}
         self._map_icon_labels_sig: Optional[tuple] = None
         self._map_icon_labels_task: Optional[asyncio.Task] = None
-        # Delay label updates to avoid sending too many commands at once.
+
         self._map_icon_labels_debounce_s = 1.0
         self._map_icon_labels_force_pending = False
         self._map_icon_labels_extra_delay_s = 0.0
-        # Wait for pickup grants to finish before updating the map.
+
         self._map_grant_settle_until = 0.0
-        # Run one label update at a time; combine overlapping requests.
+
         self._map_icon_labels_pushing = False
         self._map_icon_labels_rerun_pending = False
         self._map_icon_labels_last_push_mono = 0.0
         self._map_icon_labels_min_interval_s = 2.0
-        # Wait until the game loads the text bank before setting labels.
+
         self._map_icon_bank_watch_task: Optional[asyncio.Task] = None
         self._map_icon_bank_ready = False
-        # Update icon graphics separately from text.
+
         self._map_icon_sprites: Dict[str, Tuple[int, int]] = {}
         self._map_icon_sprites_sig: Optional[tuple] = None
-        # Show hinted, unchecked items on the world map.
+
         self._map_icon_globals: Dict[str, bool] = {}
         self._map_icon_globals_sig: Optional[tuple] = None
-        # Local hint overrides used by /test_hint_ghavoran.
+
         self._test_hint_location_ids: set = set()
 
         self._lua_response_future: Optional[asyncio.Future] = None
-        # Discard late EXEC replies after a response timeout.
+
         self._lua_stale_exec_responses: int = 0
         self._last_lua_error: Optional[BaseException] = None
         self.death_poll_task: Optional[asyncio.Task] = None
@@ -2295,7 +2297,7 @@ class MetroidBreadContext(CommonContext):
                     message_type=args.get("type"),
                 )
             except Exception:
-                # Keep chat messages visible even when their usual handler fails.
+
                 print(self.rawjsontotextparser(copy.deepcopy(data)), flush=True)
             return
         super().on_print_json(args)
@@ -2334,7 +2336,7 @@ class MetroidBreadContext(CommonContext):
         if candidate in getattr(logic, "_adj", {}):
             logic.set_starting_node(candidate)
             return
-        # Try a valid start in the same region first.
+
         for s in logic.parser.get_starting_nodes():
             if s[0] == candidate[0] and s in logic._adj:
                 logic.set_starting_node(s)
@@ -2368,7 +2370,7 @@ class MetroidBreadContext(CommonContext):
                     logic.parser, matching
                 )
             elif isinstance(extras, dict) and extras.get("elevators"):
-                # Support older spoilers that only include ODR elevators.
+
                 elev_n = self._apply_elevators_fallback_to_logic(
                     logic, extras["elevators"]
                 )
@@ -2508,14 +2510,14 @@ class MetroidBreadContext(CommonContext):
                         return type("o", (), {"value": int(logic_opts[name])})()
                     if name in defaults:
                         return type("o", (), {"value": defaults[name]})()
-                    # Use disabled or zero for unknown non-trick options.
+
                     return type("o", (), {"value": 0})()
 
             class _TrackerWorld:
                 player = 1
                 options = _TrackerOpt()
 
-            # Keep logic database messages out of the Electron output.
+
             with contextlib.redirect_stdout(io.StringIO()):
                 logic = DreadLogic(_TrackerWorld())
             self._apply_slot_rando_to_logic(logic)
@@ -2597,7 +2599,7 @@ class MetroidBreadContext(CommonContext):
             nested = slot.get("patch_extras")
             extras = nested if isinstance(nested, dict) else {}
 
-        # Starting items and found items both arrive in items_received.
+
         for entry in self._tracker_received_items():
             name = entry.get("name")
             if not name:
@@ -2621,7 +2623,7 @@ class MetroidBreadContext(CommonContext):
             bridge.apply_flash_shift_logic_counts(counts, extras=extras)
         except Exception:
             pass
-        # Confirm Quiet Robe and X release from the live game or seed settings.
+
         try:
             from worlds.metroid_bread.tracker.tracker_gate_events import (
                 apply_confirmed_events_to_counts,
@@ -2640,7 +2642,7 @@ class MetroidBreadContext(CommonContext):
             return []
         counts = self._tracker_item_counts()
         start = logic.starting_node
-        # Refresh logic only when relevant item counts change.
+
         cache_key = (start, tuple(sorted(counts.items())))
         if cache_key == self._in_logic_cache_key:
             return self._in_logic_location_ids
@@ -2661,7 +2663,7 @@ class MetroidBreadContext(CommonContext):
             self._in_logic_cache_key = cache_key
             self._in_logic_location_ids = ids
             sig = (start, len(counts), len(ids), tuple(names[:3]))
-            # Show normal log output only when reachable checks change.
+
             logger.debug(
                 "[tracker-logic] start=%s inv=%s in_logic=%s sample=%r",
                 start,
@@ -2814,7 +2816,7 @@ class MetroidBreadContext(CommonContext):
         except Exception:
             return []
 
-        # Count only pickups reported by the local game.
+
         local_collected = set(getattr(self, "game_reported_locations", set()) or set())
         loc_ids = self._boss_check_location_ids()
 
@@ -2829,10 +2831,10 @@ class MetroidBreadContext(CommonContext):
                     TRACKER_EXCLUDE_AUTO_EVENTS,
                 )
 
-                # Do not count a fight event before the fight is reachable.
+
                 inv = logic.inventory_from_counts(counts)
                 reachable = logic.get_reachable_nodes(inv, collect_events=False)
-                # Collect other events automatically, but wait for story confirmation.
+
                 reachable |= logic.get_reachable_nodes(
                     inv,
                     collect_events=True,
@@ -2846,12 +2848,12 @@ class MetroidBreadContext(CommonContext):
         for boss in bosses.ALL_BOSSES:
             if boss.node in reachable:
                 in_logic.add(boss.key)
-            # Confirm beaten bosses from game reports or the game-beaten flag.
+
             if boss.key == bosses.RAVEN_BEAK_KEY:
                 if self._game_beaten_flag or self.finished_game:
                     beaten.add(boss.key)
                 continue
-            # Use the boss's own spawn group or progress flag first.
+
             if boss.key in game_bosses:
                 beaten.add(boss.key)
                 continue
@@ -2859,7 +2861,7 @@ class MetroidBreadContext(CommonContext):
             if loc_id is not None and int(loc_id) in local_collected:
                 beaten.add(boss.key)
                 continue
-            # Use a pickup reported in the same region as a fallback.
+
             if boss.event_item and logic is not None:
                 try:
                     if self._boss_event_inferred_beaten(
@@ -2868,7 +2870,7 @@ class MetroidBreadContext(CommonContext):
                         beaten.add(boss.key)
                 except Exception:
                     pass
-            # Use event-only boss fallbacks when checking the goal.
+
             if (
                 boss.key not in beaten
                 and not boss.check_location
@@ -3055,11 +3057,17 @@ class MetroidBreadContext(CommonContext):
 
         self._tracker_ui_refresh_task = asyncio.create_task(_delayed())
 
+    def _ready_to_push_reachable_map(self) -> bool:
+
+        return self.current_scenario == "INGAME_MENU" or (
+            self._game_mode == "INGAME" and not self._in_transition()
+        )
+
     def _schedule_reachable_map_push(self, force: bool = False) -> None:
         """Debounce AP reachability → in-game minimap (fire-and-forget Lua)."""
         if not self.reachable_minimap_enabled or not self.game_connected:
             return
-        # Keep forced updates when combining pending requests.
+
         self._reachable_map_force_pending = bool(force) or bool(
             getattr(self, "_reachable_map_force_pending", False)
         )
@@ -3070,18 +3078,14 @@ class MetroidBreadContext(CommonContext):
         async def _delayed() -> None:
             try:
                 await asyncio.sleep(self._reachable_map_debounce_s)
-                # Allow time for the world to load and the connection to settle.
+
                 for _ in range(80):
                     if not self.game_connected:
                         return
-                    if self._game_mode == "INGAME" and not self._in_transition():
+                    if self._ready_to_push_reachable_map():
                         break
                     await asyncio.sleep(0.25)
-                if (
-                    not self.game_connected
-                    or self._game_mode != "INGAME"
-                    or self._in_transition()
-                ):
+                if not self.game_connected or not self._ready_to_push_reachable_map():
                     logger.debug(
                         "Reachable minimap still gated after wait (mode=%s transition=%s)",
                         self._game_mode,
@@ -3102,8 +3106,7 @@ class MetroidBreadContext(CommonContext):
         """Compute reachable areas and send RL.ApplyReachableMap to the game."""
         if not self.reachable_minimap_enabled or not self.game_connected:
             return
-        # Do not paint maps during loading or the short wait after it.
-        if self._game_mode != "INGAME" or self._in_transition():
+        if not self._ready_to_push_reachable_map():
             logger.debug("Reachable minimap deferred (mode=%s transition=%s)", self._game_mode, self._in_transition())
             return
         logic = self._ensure_tracker_logic()
@@ -3119,19 +3122,19 @@ class MetroidBreadContext(CommonContext):
                 counts, exclude_auto_events=TRACKER_EXCLUDE_AUTO_EVENTS
             )
             sig = reachable_map.areas_signature(areas)
-            # Update reachability labels for individual pickup nodes.
+
             if not force and sig == self._reachable_areas_sig:
-                # Refresh labels even when reachable map areas have not changed.
+
                 self._schedule_map_icon_labels_push(force=False)
                 return
-            self._reachable_areas_sig = sig
             lua = reachable_map.format_apply_reachable_lua(areas)
             logger.debug(
                 "Reachable minimap: pushing %s areas to game",
                 len(areas),
             )
             await self.run_lua_code(lua, wait_response=False)
-            # Let map painting finish before sending label updates.
+            self._reachable_areas_sig = sig
+
             self._schedule_map_icon_labels_push(force=bool(force), extra_delay_s=1.25)
         except Exception as exc:
             logger.warning("push_reachable_map: %s", exc)
@@ -3139,7 +3142,7 @@ class MetroidBreadContext(CommonContext):
     async def _push_map_after_connect_hold(self) -> None:
         """Wait out connect INGAME settle hold, then push paint + labels once."""
         try:
-            # Allow slightly more time than the world-load pause.
+
             for _ in range(40):
                 if not self.game_connected:
                     return
@@ -3153,7 +3156,7 @@ class MetroidBreadContext(CommonContext):
             except Exception:
                 pass
             await self.push_reachable_map(force=True)
-            # Finish map commands before sending many label commands.
+
             await asyncio.sleep(1.25)
             await self.push_map_icon_labels(force=True)
         except asyncio.CancelledError:
@@ -3249,7 +3252,7 @@ class MetroidBreadContext(CommonContext):
         slot = getattr(self, "slot", None)
         team = getattr(self, "team", None)
         if slot is None or team is None:
-            # Apply local test hint overrides even while offline.
+
             out |= set(getattr(self, "_test_hint_location_ids", None) or set())
             return out
         key = f"_read_hints_{team}_{slot}"
@@ -3261,7 +3264,7 @@ class MetroidBreadContext(CommonContext):
                 loc = getattr(hint, "location", None)
                 item = getattr(hint, "item", None)
                 if finding is None or loc is None:
-                    # Some callers provide hints as dictionaries.
+
                     if isinstance(hint, dict):
                         finding = hint.get("finding_player")
                         loc = hint.get("location")
@@ -3270,7 +3273,7 @@ class MetroidBreadContext(CommonContext):
                     continue
                 if int(finding) != int(slot):
                     continue
-                # An item ID in a hint reveals the check.
+
                 out.add(int(loc))
         except Exception as exc:
             logger.debug("hinted locations parse failed: %s", exc)
@@ -3288,7 +3291,7 @@ class MetroidBreadContext(CommonContext):
         revealed_sprites = map_icon_labels.revealed_sprites_by_location_id(keys)
         sprites: Dict[str, Tuple[int, int]] = {}
         globals_map: Dict[str, bool] = {}
-        # Combine server checks with pickups reported by the game.
+
         checked = set(getattr(self, "checked_locations", None) or set())
         checked |= set(getattr(self, "locations_checked", None) or set())
         checked |= set(getattr(self, "game_reported_locations", None) or set())
@@ -3315,16 +3318,16 @@ class MetroidBreadContext(CommonContext):
             texts[base] = map_icon_labels.format_map_label(name, is_in)
             if revealed:
                 sprite = revealed_sprites.get(loc_id)
-                # Use current item data before older patched icon data.
+
                 if sprite is None or sprite == map_icon_labels.GENERIC_ITEM_SPRITE:
                     sprite = map_icon_labels.AP_LOGO_SPRITE
                 sprites[base] = sprite
             else:
-                # Use a green question mark for reachable, unknown items.
+
                 sprites[base] = map_icon_labels.unknown_sprite_for_logic(
                     is_in, keys
                 )
-            # Pulse a hinted icon only while the check is unfinished.
+
             globals_map[base] = bool(loc_id in hinted and loc_id not in checked)
         self._map_icon_labels = variants
         self._map_icon_sprites = sprites
@@ -3355,7 +3358,7 @@ class MetroidBreadContext(CommonContext):
             return
         pending_force = bool(force) or bool(getattr(self, "_map_icon_labels_force_pending", False))
         self._map_icon_labels_force_pending = pending_force
-        # Keep the longest requested delay when combining updates.
+
         prev_extra = float(getattr(self, "_map_icon_labels_extra_delay_s", 0.0) or 0.0)
         self._map_icon_labels_extra_delay_s = max(prev_extra, float(extra_delay_s or 0.0))
         prev = self._map_icon_labels_task
@@ -3364,14 +3367,14 @@ class MetroidBreadContext(CommonContext):
 
         async def _delayed() -> None:
             try:
-                # Wait until the world has finished loading.
+
                 for _ in range(80):
                     if not self.game_connected:
                         return
                     if self._game_mode == "INGAME" and not self._in_transition():
                         break
                     await asyncio.sleep(0.25)
-                # Wait until the local pickup grant finishes.
+
                 for _ in range(40):
                     if not self.game_connected:
                         return
@@ -3382,7 +3385,7 @@ class MetroidBreadContext(CommonContext):
                     if now >= settle_until:
                         break
                     await asyncio.sleep(min(0.25, settle_until - now))
-                # Space out large map updates.
+
                 min_gap = float(
                     getattr(self, "_map_icon_labels_min_interval_s", 2.0) or 2.0
                 )
@@ -3410,7 +3413,7 @@ class MetroidBreadContext(CommonContext):
         if not self.map_icon_labels_enabled or not self.game_connected:
             return
         if getattr(self, "_map_icon_labels_pushing", False):
-            # Run one update now and one more if a request arrives during it.
+
             self._map_icon_labels_rerun_pending = True
             if force:
                 self._map_icon_labels_force_pending = True
@@ -3442,7 +3445,7 @@ class MetroidBreadContext(CommonContext):
                     if v.endswith("_IL") or v.endswith("_R_IL")
                 )
                 buf = self._lua_buffer_size()
-                # Send the label text as well as registering the icon label.
+
                 chunks = map_icon_labels.format_apply_map_icon_variants_chunks(
                     variants, texts=texts, buffer_size=buf
                 )
@@ -3467,7 +3470,7 @@ class MetroidBreadContext(CommonContext):
                         )
                         continue
                     await self.run_lua_code(lua, wait_response=False)
-                    # Let the game process commands between chunks.
+
                     await asyncio.sleep(0.08)
                 self._map_icon_labels_sig = sig
                 self._map_icon_labels_last_push_mono = time.monotonic()
@@ -3534,7 +3537,7 @@ class MetroidBreadContext(CommonContext):
         if self._game_mode != "INGAME" or self._in_transition():
             return
         globals_map = dict(getattr(self, "_map_icon_globals", None) or {})
-        # Send enabled icons and clear icons that were previously enabled.
+
         prev = getattr(self, "_map_icon_globals_prev_true", None) or set()
         to_send: Dict[str, bool] = {}
         true_now = {k for k, v in globals_map.items() if v}
@@ -3588,7 +3591,7 @@ class MetroidBreadContext(CommonContext):
                 loc_id = int(entry.get("location_id"))
             except (TypeError, ValueError):
                 continue
-            # Match actor paths or scenarios before matching names.
+
             scenario = str(entry.get("scenario") or "")
             actor = str(entry.get("actor") or "")
             region = str(entry.get("region") or "")
@@ -3613,7 +3616,7 @@ class MetroidBreadContext(CommonContext):
             chosen = (loc_id, key or str(entry.get("key") or ""), entry)
             break
         if chosen is None:
-            # Use the known Ghavoran Missile Tank ID as a last resort.
+
             for loc_id in (84103, 84104, 84105):
                 by_loc = keys.get("by_location_id") or {}
                 base = by_loc.get(str(loc_id))
@@ -3625,13 +3628,13 @@ class MetroidBreadContext(CommonContext):
             return
         loc_id, base_key, entry = chosen
         self._test_hint_location_ids.add(loc_id)
-        # Use the AP logo when the patched sprite is unknown.
+
         sprite = map_icon_labels.normalize_sprite(entry.get("sprite"))
         if sprite is None or sprite in (
             map_icon_labels.GENERIC_ITEM_SPRITE,
             map_icon_labels.UNKNOWN_SPRITE,
         ):
-            # Update saved icon data so rebuilding uses the AP logo.
+
             entry["sprite"] = list(map_icon_labels.AP_LOGO_SPRITE)
         item_name = self._item_name_for_location(loc_id) or "Unknown Item"
         icon_id = map_icon_labels.icon_id_from_base_key(base_key)
@@ -3643,7 +3646,7 @@ class MetroidBreadContext(CommonContext):
         self._map_icon_sprites_sig = None
         self._map_icon_globals_sig = None
         self._schedule_map_icon_labels_push(force=True)
-        # Show the actor's icon when its path is known.
+
         actor = str(entry.get("actor") or "").strip()
         if actor and all(c.isalnum() or c in "_-" for c in actor):
             lua = (
@@ -3679,11 +3682,11 @@ class MetroidBreadContext(CommonContext):
             return exact
 
         sources = merge_option_sources(extras, slot)
-        # Use the merged patch_extras settings first.
+
         return synthesize_tracker_item_pool(sources)
 
     def ui_status_payload(self) -> dict:
-        # Show connected only after the server accepts the slot.
+
         ap_connected = bool(
             getattr(self, "server") and self.server and getattr(self, "slot", None) is not None
         )
@@ -3722,7 +3725,7 @@ class MetroidBreadContext(CommonContext):
             "version": self.version or "",
             "layout_uuid": self.layout_uuid or "",
             "game_ap_seed_id": self.game_ap_seed_id or "",
-            # Keep the count field names used by the main UI.
+
             "items_received": len(received),
             "checked_locations": len(checked),
             "missing_locations": len(missing),
@@ -3732,7 +3735,7 @@ class MetroidBreadContext(CommonContext):
             "deaths_total": self.deaths_total,
             "deaths_self": self.deaths_self,
             "deaths_deathlink": self.deaths_deathlink,
-            # Lists used by the tracker window.
+
             "received_items": self._tracker_received_items(),
             "checked_location_ids": self._tracker_checked_location_ids(),
             "in_logic_location_ids": in_logic_ids,
@@ -3766,7 +3769,7 @@ class MetroidBreadContext(CommonContext):
             try:
                 self.emit_ui_status()
                 ticks += 1
-                # Keep game inventory current for tracker logic.
+
                 if self.game_connected and ticks % 3 == 0:
                     try:
                         await self.run_lua_code("RL.GetInventoryAndSend()", wait_response=False)
@@ -3792,7 +3795,7 @@ class MetroidBreadContext(CommonContext):
             **extra,
         )
         self.emit_ui_status()
-        # Do not wait for disconnect here; it waits for this same server task.
+
         self.disconnected_intentionally = True
         self.cancel_autoreconnect()
         self.exit_event.set()
@@ -3817,7 +3820,7 @@ class MetroidBreadContext(CommonContext):
         if exc_name:
             detail_parts.append(f"{exc_name}: {exc_text}" if exc_text else exc_name)
         if tb_text:
-            # Keep Hub errors short and put the full traceback in the file log.
+
             detail_parts.append(tb_text.splitlines()[-1])
 
         detail = "\n".join(detail_parts)
@@ -3875,7 +3878,7 @@ class MetroidBreadContext(CommonContext):
             self.auth or self.username,
         )
         if password_requested and not self.password:
-            # Show a password error in the UI instead of waiting for console input.
+
             if self.electron_ui:
                 await self._electron_abort_connect(
                     "Password required",
@@ -3899,7 +3902,7 @@ class MetroidBreadContext(CommonContext):
         if cmd == "ConnectionRefused":
             errors = list(args.get("errors") or [])
             log_info("AP ConnectionRefused errors=%s full=%s", errors, args)
-            # Let CommonClient handle slot, game, and password errors.
+
             if self.electron_ui:
                 if "IncompatibleVersion" in errors:
                     asyncio.create_task(
@@ -3986,7 +3989,7 @@ class MetroidBreadContext(CommonContext):
                 self._slot_game_goal = int(slot_data.get("game_goal", 0) or 0)
             except Exception:
                 self._slot_game_goal = 0
-            # Send Flash Shift and All Bosses settings to the game.
+
             try:
                 req = bool(self._patch_extras.get("flash_shift_upgrade_requires_main_item"))
                 vanilla = bool(self._patch_extras.get("vanilla_flash_shift_behaviour", True))
@@ -4006,7 +4009,7 @@ class MetroidBreadContext(CommonContext):
                 )
             except Exception:
                 pass
-            # Rebuild logic with the seed's start and DNA requirement.
+
             self._tracker_logic = None
             self._tracker_logic_error = None
             self._in_logic_cache_key = None
@@ -4021,24 +4024,25 @@ class MetroidBreadContext(CommonContext):
             if self._slot_save_task and not self._slot_save_task.done():
                 self._slot_save_task.cancel()
             self._slot_save_task = asyncio.create_task(self.save_patch_slot())
-            # Use server checks to mark collected map icons.
+
             self._schedule_map_icon_labels_push(force=True)
             self._schedule_all_bosses_itorash_gate()
-            # Compare the seed now if the game is already connected.
+
             if self.game_connected and not self._seed_checked_this_connection:
                 asyncio.create_task(
                     self._check_seed_mismatch(reason="ap_connected"),
                     name="SeedMismatchApConnected",
                 )
         elif cmd == "ReceivedItems":
-            # Sync AP items with the game's ReceivedPickups count.
+
             self.emit_ui_status()
-            # Update local item names once item details arrive.
+
             self._schedule_map_icon_labels_push()
-            # Grant items arriving offline or mid-session as soon as possible.
+            self._schedule_reachable_map_push()
+
             if self.game_connected:
                 asyncio.create_task(self.send_items_to_game(), name="ReceivedItemsGrant")
-            # Recheck the All Bosses and DNA goal when DNA arrives.
+
             self._schedule_all_bosses_itorash_gate()
         elif cmd == "RoomInfo":
             if args.get("seed_name"):
@@ -4050,7 +4054,7 @@ class MetroidBreadContext(CommonContext):
                 args.get("version"),
                 list((args.get("games") or []))[:12],
             )
-            # ui_status_payload already includes seed_name.
+
             self.emit_ui(
                 "room_info",
                 password_required=bool(args.get("password")),
@@ -4068,10 +4072,10 @@ class MetroidBreadContext(CommonContext):
         elif cmd == "RoomUpdate":
             if args.get("checked_locations") is not None:
                 self._schedule_map_icon_labels_push(force=True)
-                # Schedule the goal check because on_package cannot wait for it.
+
                 asyncio.create_task(self._try_send_goal(), name="TrySendGoal")
         elif cmd in ("SetReply", "Retrieved"):
-            # Read AP hints from stored_data for this team and slot.
+
             keys = args.get("keys") if cmd == "Retrieved" else None
             key = args.get("key") if cmd == "SetReply" else None
             hint_key = None
@@ -4155,7 +4159,7 @@ class MetroidBreadContext(CommonContext):
             "(archipelago://… or host:port), not a random lobby"
         )
         log_info("AP InvalidSlot: auth=%r server=%r", self.auth, self.server_address)
-        # Keep errors from breaking the server connection setup.
+
         if self.electron_ui:
             self.disconnected_intentionally = True
             self.cancel_autoreconnect()
@@ -4200,7 +4204,7 @@ class MetroidBreadContext(CommonContext):
         if not self.deathlink_enabled:
             return
         source = data.get("source", "DeathLink")
-        # Ignore our own DeathLink messages and signals already handled.
+
         if self._deathlink_block_until_respawn or self.deathlink_sent_this_death:
             logger.debug(
                 "DeathLink inbound ignored (%s) — episode already active", source
@@ -4210,7 +4214,7 @@ class MetroidBreadContext(CommonContext):
         if my_name and source == my_name:
             logger.debug("DeathLink inbound ignored — own source %s", source)
             return
-        # Do not send another DeathLink when a remote death kills us.
+
         self._deathlink_begin_episode("inbound")
         self._death_episode_from_remote = True
         self._record_death("deathlink")
@@ -4310,7 +4314,7 @@ class MetroidBreadContext(CommonContext):
         else:
             self.deaths_self += 1
         logger.info("[DEATHS] %s (%s)", self.death_counter_status(), kind)
-        # Wait for Ryujinx's game-over report to identify the cause.
+
         self._schedule_death_cause_capture(kind, wait_s=1.5)
         self.emit_ui(
             "death",
@@ -4337,7 +4341,7 @@ class MetroidBreadContext(CommonContext):
                 self._deathlink_handled_generation, generation
             )
         else:
-            # Reserve the next death number if the log arrives before the poll.
+
             self._deathlink_handled_generation = max(
                 self._deathlink_handled_generation,
                 self._death_poll_generation + 1,
@@ -4370,7 +4374,7 @@ class MetroidBreadContext(CommonContext):
         if not self.game_connected:
             logger.warning("DeathLink received but not connected to Metroid Bread")
             return
-        # Use one flag to avoid duplicate tips and DeathLink sends.
+
         self._death_episode_from_remote = True
         if not (self._deathlink_block_until_respawn or self.deathlink_sent_this_death):
             self._deathlink_begin_episode("remote-kill")
@@ -4385,10 +4389,12 @@ class MetroidBreadContext(CommonContext):
         )
         logger.info("death tip kind=deathlink")
         try:
+            self._deathlink_remote_until = time.monotonic() + 20.0
             await self.run_lua_code(lua)
-            # The /deathlink test may bypass the normal death handlers.
+
             self._schedule_death_cause_capture("deathlink-kill", wait_s=1.5)
         except Exception as e:
+            self._deathlink_remote_until = 0.0
             logger.error("DeathLink kill failed: %s", e)
 
     async def _query_player_world_pos(self) -> Optional[Tuple[str, float, float]]:
@@ -4502,7 +4508,7 @@ class MetroidBreadContext(CommonContext):
         except Exception as e:
             logger.debug("Local death joke tip pin failed: %s", e)
 
-    # Read game packets.
+
 
     def _build_packet(self, packet_type: PacketType, data: Optional[bytes] = None) -> bytes:
         packet = bytearray([packet_type])
@@ -4531,7 +4537,7 @@ class MetroidBreadContext(CommonContext):
 
         if packet_type == PacketType.PACKET_MALFORMED:
             error_data = await asyncio.wait_for(self._socket.reader.read(9), timeout=15)
-            # The game may reject a Lua command larger than buffer_size.
+
             logger.error(
                 "Dread malformed packet (oversized Lua?): %s — continuing read loop",
                 error_data.hex(),
@@ -4556,7 +4562,7 @@ class MetroidBreadContext(CommonContext):
                 exc = DreadLuaException(f"Lua execution failed: {err_text}")
                 if self._lua_response_future and not self._lua_response_future.done():
                     self._lua_response_future.set_exception(exc)
-                # Keep reading after a failed Lua command.
+
                 self._last_lua_error = exc
                 return None
             self._last_lua_error = None
@@ -4571,7 +4577,7 @@ class MetroidBreadContext(CommonContext):
                 self._lua_response_future.set_result(data)
             return data
 
-        # Incoming packets contain a type, a four-byte length, and the data.
+
         length_data = await asyncio.wait_for(self._socket.reader.read(4), timeout=15)
         length = struct.unpack("<l", length_data)[0]
         data = await asyncio.wait_for(self._socket.reader.read(length), timeout=15)
@@ -4632,7 +4638,7 @@ class MetroidBreadContext(CommonContext):
                 return await asyncio.wait_for(future, timeout=timeout)
             except asyncio.TimeoutError:
                 if wait_response:
-                    # Do not give a late reply to the next waiting command.
+
                     self._lua_stale_exec_responses += 1
                 raise
             finally:
@@ -4654,68 +4660,27 @@ class MetroidBreadContext(CommonContext):
             logger.debug("DeathLink %s: malformed status %r", source, status)
             return
 
-        mode = parts[0]
         try:
-            health = float(parts[1])
-            deaths = int(parts[3])
-            pending = parts[4] == "1"
-            generation = int(parts[5])
-            death_sent_game = parts[7].strip().lower() == "true"
+            count = int(parts[3])
         except ValueError:
-            logger.debug("DeathLink %s: could not parse status %r", source, status)
             return
 
-        if deaths > self._death_poll_death_count:
-            self._death_poll_death_count = deaths
-        if generation > self._death_poll_generation:
-            self._death_poll_generation = generation
+        previous = self._deathlink_saved_count
+        if previous is None or count <= previous:
 
-        logger.debug(
-            "DeathLink %s: mode=%s health=%.1f deaths=%d pending=%s gen=%d "
-            "block=%s handled_gen=%d game_sent=%s",
-            source,
-            mode,
-            health,
-            deaths,
-            pending,
-            generation,
-            self._deathlink_block_until_respawn,
-            self._deathlink_handled_generation,
-            death_sent_game,
-        )
-
-        # Do not resend while handling the same death.
-        if self._deathlink_block_until_respawn or self.deathlink_sent_this_death:
-            self._deathlink_handled_generation = max(
-                self._deathlink_handled_generation, generation
-            )
-            self._deathlink_handled_deaths = max(
-                self._deathlink_handled_deaths, deaths
-            )
+            if parts[0] == "INGAME":
+                self._deathlink_saved_count = count
             return
 
-        # Do not resend a death number already handled by the log.
-        if generation > 0 and generation <= self._deathlink_handled_generation:
-            self._deathlink_handled_deaths = max(
-                self._deathlink_handled_deaths, deaths
-            )
+        self._deathlink_saved_count = count
+        remote = self._death_episode_from_remote or time.monotonic() < self._deathlink_remote_until
+        self._deathlink_remote_until = 0.0
+        if remote or not self.deathlink_enabled:
             return
 
-        # Use the death count if the game does not send a death number.
-        if generation <= 0 and deaths <= self._deathlink_handled_deaths:
-            return
-
-        # Send only when the death count or death number increases.
-        new_death = (
-            generation > self._deathlink_handled_generation
-            or deaths > self._deathlink_handled_deaths
-        )
-        if new_death and (pending or health <= 0 or death_sent_game):
-            await self._handle_local_death(
-                f"poll ({source})",
-                generation=generation,
-                deaths=deaths,
-            )
+        name = self.player_names.get(self.slot) or self.auth or "Player"
+        logger.info("DeathLink: saved death count increased (%d -> %d), sending", previous, count)
+        await self.send_death(f"{name} died in Metroid Bread")
 
     async def _handle_local_death(
         self,
@@ -4727,7 +4692,7 @@ class MetroidBreadContext(CommonContext):
     ) -> None:
         async with self._deathlink_lock:
             if self._deathlink_block_until_respawn or self.deathlink_sent_this_death:
-                # Ignore the game's response to an incoming DeathLink death.
+
                 if generation is not None:
                     self._deathlink_handled_generation = max(
                         self._deathlink_handled_generation, generation
@@ -4738,37 +4703,22 @@ class MetroidBreadContext(CommonContext):
                     )
                 logger.debug("DeathLink: local death ignored (%s) — episode active", via)
                 return
-            # Count local deaths even when DeathLink is off.
+
             self._record_death("self")
-            # Mark the death before waiting so the log and poll cannot both send it.
+
             self._deathlink_begin_episode(via, generation=generation, deaths=deaths)
-            # Show a joke tip only for a local death.
+
             if not self._death_episode_from_remote:
                 await self._pin_local_death_joke_tip(death_pos=death_pos)
-            if not self.deathlink_enabled:
-                logger.info(
-                    "Local death via %s (DeathLink off) — %s",
-                    via,
-                    self.death_counter_status(),
-                )
-                return
-            logger.info("DeathLink: local death detected, sending... (via %s)", via)
-            # Include the slot name in the cause shown to other players.
-            name = (
-                self.player_names.get(self.slot)
-                if self.slot is not None
-                else None
-            ) or self.auth or "Player"
-            await self.send_death(f"{name} died in Metroid Bread")
 
     async def _death_poll_loop(self) -> None:
-        # Poll every one or two seconds to keep DeathLink traffic low.
+
         while self.game_connected:
             try:
                 await asyncio.sleep(2.0)
-                if not self.game_connected or not self.deathlink_enabled:
+                if not self.game_connected:
                     continue
-                # Wait for item grants and pickup popups to finish.
+
                 if self.in_cooldown or self._run_code_lock.locked():
                     continue
                 status = await self.query_death_status()
@@ -4801,7 +4751,7 @@ class MetroidBreadContext(CommonContext):
                 if response is None:
                     continue
                 status = response.decode("ascii", errors="ignore").strip()
-                # Reply fields: version|ready|reason.
+
                 parts = status.split("|")
                 ready = len(parts) >= 2 and parts[1] == "true"
                 if status != last_status:
@@ -4813,7 +4763,7 @@ class MetroidBreadContext(CommonContext):
                     waiting_since = None
                     next_stall_warning = 30.0
                     delay = 5.0
-                    # Delay map updates instead of sending a second batch during a pickup.
+
                     self._schedule_map_icon_labels_push(force=True)
                 elif not ready:
                     self._map_icon_bank_ready = False
@@ -4833,7 +4783,7 @@ class MetroidBreadContext(CommonContext):
             except Exception as exc:
                 logger.debug("Map icon bank watch error: %s", exc)
 
-    # Manage the game connection.
+
 
     @staticmethod
     def _classify_game_state_token(token: str) -> str:
@@ -4845,14 +4795,14 @@ class MetroidBreadContext(CommonContext):
             return "MAINMENU"
         if t == "INGAME" or re.match(r"^s\d", t):
             return "INGAME"
-        # Handle starting, loading, and cutscene states.
+
         return "TRANSITION"
 
     def _begin_transition_hold(self, seconds: float = 3.5, *, reason: str = "") -> None:
         """Block item grants briefly while the game settles after a mode/scenario change."""
         until = time.monotonic() + max(0.0, float(seconds))
         self._transition_until = max(self._transition_until, until)
-        # Keep in_cooldown for grant confirmations only.
+
         if reason:
             logger.debug("Transition hold %.1fs (%s)", seconds, reason)
         else:
@@ -4891,7 +4841,7 @@ class MetroidBreadContext(CommonContext):
                 m = re.fullmatch(r"(?:SEED_|AP_)?(\d{10,})", text)
                 return m.group(1) if m else ""
 
-        # Retry if a DeathLink poll consumed the first Lua reply.
+
         last_raw = ""
         for attempt in range(2):
             try:
@@ -4913,7 +4863,7 @@ class MetroidBreadContext(CommonContext):
                 logger.debug(
                     "Ignoring non-seed Lua payload for Init.sApSeedId: %r", raw
                 )
-        # Keep the last valid saved data when a reply is mixed up.
+
         if last_raw and not normalize_ap_seed_id(last_raw):
             return self.game_ap_seed_id or ""
         self.game_ap_seed_id = ""
@@ -4927,10 +4877,10 @@ class MetroidBreadContext(CommonContext):
             return False
         ap_seed = getattr(self, "seed_name", None) or ""
         if not str(ap_seed).strip():
-            # Wait for the server seed before using the connection's seed check.
+
             return False
 
-        # Read once per connection; the refresh already retries bad replies.
+
         game_seed = await self._refresh_game_ap_seed_id()
         self._seed_checked_this_connection = True
 
@@ -5008,11 +4958,11 @@ class MetroidBreadContext(CommonContext):
                     return "MAINMENU"
                 if mode == "INGAME":
                     self._game_mode = "INGAME"
-                    # Let the first game frame settle before granting items.
+
                     self._begin_transition_hold(2.5, reason="entered INGAME after connect")
                     return "INGAME"
 
-                # Keep grants paused while the game is loading.
+
                 self._game_mode = "TRANSITION"
                 self._begin_transition_hold(1.5, reason=f"unstable mode {mode!r}")
             except Exception as exc:
@@ -5052,7 +5002,7 @@ class MetroidBreadContext(CommonContext):
                 DREAD_PORT,
                 delay,
             )
-            # ui_status_payload already includes dread_ip.
+
             self.emit_ui(
                 "game_waiting",
                 retry_in=delay,
@@ -5067,7 +5017,7 @@ class MetroidBreadContext(CommonContext):
 
     async def connect_to_dread(self) -> bool:
         """One connect attempt. Returns True on success."""
-        # Set up the socket and background readers while holding the lock.
+
         try:
             async with self._connection_lock:
                 if self._socket is not None and self.game_connected:
@@ -5118,19 +5068,21 @@ class MetroidBreadContext(CommonContext):
 
                 await self.bootstrap()
 
-                # Read the patched seed after RL.GetApSeedId is loaded.
+
                 await self._refresh_game_ap_seed_id()
 
-                # Read the initial Lua reply before starting the background reader.
+
                 await self.run_lua_code(
                     'Game.AddSF(2.0, "RL.UpdateRDVClient", "")', wait_response=True
                 )
 
-                # Start keep-alive packets early; the game drops idle clients after about 10 seconds.
+
                 self.game_connected = True
                 self.in_cooldown = True
                 self._death_poll_generation = 0
                 self._death_poll_death_count = 0
+                self._deathlink_saved_count = None
+                self._deathlink_remote_until = 0.0
                 self._deathlink_handled_generation = 0
                 self._deathlink_handled_deaths = 0
                 self._deathlink_end_episode("connect")
@@ -5179,7 +5131,7 @@ class MetroidBreadContext(CommonContext):
                 self.emit_ui_status()
             return False
 
-        # Wait for a menu or gameplay state without blocking reconnects.
+
         try:
             if not self.game_connected or self._socket is None:
                 return False
@@ -5243,7 +5195,7 @@ class MetroidBreadContext(CommonContext):
         except Exception as e:
             logger.error("Post-connect settle failed: %s", e)
             if self._dread_want_connected and self.game_connected:
-                # Keep the connection open but leave grants paused.
+
                 self.in_cooldown = True
                 self.emit_ui("game_connected", **self.ui_status_payload())
                 self.emit_ui_status()
@@ -5362,7 +5314,7 @@ class MetroidBreadContext(CommonContext):
             self.emit_ui("game_disconnected", **self.ui_status_payload())
             self.emit_ui_status()
 
-        # Retry dropped connections every 2.5 seconds, like RDV.
+
         if (
             not intentional
             and self._dread_want_connected
@@ -5383,7 +5335,7 @@ class MetroidBreadContext(CommonContext):
         await self.disconnect_dread(intentional=True)
         await super().disconnect(allow_autoreconnect)
 
-    # Handle messages from the game.
+
 
     async def _handle_inventory(self, json_string: str):
         try:
@@ -5397,7 +5349,7 @@ class MetroidBreadContext(CommonContext):
                     new_amounts = []
                 if new_amounts != self._game_inventory_amounts:
                     self._game_inventory_amounts = new_amounts
-                    # Keep saved logic results until their input changes.
+
                     self._schedule_tracker_ui_refresh()
                     self._schedule_all_bosses_itorash_gate()
             logger.debug(
@@ -5422,13 +5374,13 @@ class MetroidBreadContext(CommonContext):
             return
 
         self._collected_indices_synced = True
-        pending: List[tuple[int, int]] = []  # Pair the pickup index with its AP location ID.
+        pending: List[tuple[int, int]] = []
         index = 0
         for byte in data[len(prefix) :]:
             for bit in range(8):
                 if byte & (1 << bit):
                     location_id = bridge.ap_location_for_pickup_index(index)
-                    is_boss = index >= 137  # Load EMMI and boss pickups from dread_special_pickups.json.
+                    is_boss = index >= 137
                     if location_id is None:
                         if is_boss:
                             logger.warning(
@@ -5438,7 +5390,7 @@ class MetroidBreadContext(CommonContext):
                         else:
                             logger.debug("Unmapped pickup index %s (game bit set)", index)
                     elif location_id in self.locations_checked:
-                        # Add these checks again after local reported checks are cleared.
+
                         self.game_reported_locations.add(location_id)
                         if is_boss:
                             logger.debug(
@@ -5447,7 +5399,7 @@ class MetroidBreadContext(CommonContext):
                                 location_id,
                             )
                     elif location_id not in self.missing_locations:
-                        # Match local state when the server already has this check.
+
                         self.locations_checked.add(location_id)
                         self.game_reported_locations.add(location_id)
                         if is_boss:
@@ -5475,16 +5427,16 @@ class MetroidBreadContext(CommonContext):
                 index += 1
 
         if not pending:
-            # This sync may allow pending item grants to continue.
+
             await self.send_items_to_game()
-            # Do not resend all map labels for an empty pickup poll.
+
             if self._map_icon_labels_sig is None and self._map_icon_bank_ready:
                 self._schedule_map_icon_labels_push(force=True)
             self._schedule_all_bosses_itorash_gate()
             return
 
         to_send = [location_id for _, location_id in pending]
-        # Mark checks before waiting so another poll cannot report them twice.
+
         for _, location_id in pending:
             self.game_reported_locations.add(location_id)
         sent = await self.check_locations(to_send)
@@ -5520,7 +5472,7 @@ class MetroidBreadContext(CommonContext):
                 "(not connected yet or missing_locations mismatch?)",
                 len(pending),
             )
-        # Send one map update after the local pickup grant finishes.
+
         self._note_local_pickup_map_settle(2.0)
         self._schedule_map_icon_labels_push(force=True, extra_delay_s=1.5)
         self._schedule_all_bosses_itorash_gate()
@@ -5534,7 +5486,7 @@ class MetroidBreadContext(CommonContext):
             return
 
         self.received_pickups = count
-        # Clear the grant confirmation pause here; loading is handled separately.
+
         self.in_cooldown = False
         logger.debug("Received pickups from game: %s", count)
         await self.send_items_to_game()
@@ -5546,12 +5498,12 @@ class MetroidBreadContext(CommonContext):
         else:
             log_info("[DREAD] %s", message)
         if message.startswith("AP_CHECK:"):
-            # Handle collection reports from bosses, EMMIs, and other checks.
+
             log_debug("Location mark from game: %s", message)
         if "AP_DEATH: Player died" in message:
             death_pos = bridge.parse_ap_death_world_pos(message)
             await self._handle_local_death("log", death_pos=death_pos)
-            # Resend labels from Python as a backup for the Lua update.
+
             self._schedule_map_icon_labels_push(force=True)
         elif "AP_DEATH: Player respawned" in message:
             self._deathlink_end_episode("log-respawn")
@@ -5561,7 +5513,7 @@ class MetroidBreadContext(CommonContext):
         parts = state_data.split(";")
         scenario = parts[0]
         has_beaten = len(parts) > 1 and parts[1] == "true"
-        # The optional third field lists beaten bosses.
+
         newly_beaten: Set[str] = set()
         if len(parts) > 2 and parts[2].strip():
             reported = {k.strip() for k in parts[2].split(",") if k.strip()}
@@ -5569,7 +5521,7 @@ class MetroidBreadContext(CommonContext):
                 before = set(getattr(self, "_game_beaten_boss_keys", set()) or set())
                 newly_beaten = reported - before
                 self._game_beaten_boss_keys |= reported
-        # The optional fourth field lists story events.
+
         newly_story: Set[str] = set()
         if len(parts) > 3 and parts[3].strip():
             reported_story = {k.strip() for k in parts[3].split(",") if k.strip()}
@@ -5597,16 +5549,16 @@ class MetroidBreadContext(CommonContext):
             self.game_reported_locations.clear()
             self._game_beaten_boss_keys.clear()
             self._game_story_keys.clear()
-            # Keep the patched seed ID when returning to the title screen.
+
             logger.debug("Returned to main menu; reset sync state")
         elif classified == "TRANSITION":
-            # The game is between the title screen and gameplay.
+
             self._begin_transition_hold(
                 4.0, reason=f"game mode {scenario!r} (was {prev_mode})"
             )
             logger.debug("Game in transition mode %r — holding item sync", scenario)
         else:
-            # INGAME includes a scenario ID such as s010_cave.
+
             logger.debug("Game state: %s", state_data)
             if newly_beaten:
                 logger.info("Boss spawn/progress marked beaten: %s", sorted(newly_beaten))
@@ -5631,15 +5583,15 @@ class MetroidBreadContext(CommonContext):
                         f"(prev_scenario={prev_scenario!r} prev_mode={prev_mode})"
                     ),
                 )
-                # Check seeds once per connection, not every time the world loads.
+
             if scenario != prev_scenario and self.reachable_minimap_enabled:
                 if left_menu or scenario_changed or prev_mode == "TRANSITION":
                     self._reachable_areas_sig = None
                 self._schedule_reachable_map_push(force=True)
-            # Refresh collected icon labels when repainting the map.
+
             if scenario != prev_scenario and self.map_icon_labels_enabled:
                 self._schedule_map_icon_labels_push(force=True)
-            # Reapply Metroidnization after reconnecting if its bosses are already beaten.
+
             if left_menu or scenario_changed or prev_mode == "TRANSITION":
                 self._schedule_all_bosses_itorash_gate()
 
@@ -5654,7 +5606,7 @@ class MetroidBreadContext(CommonContext):
         if not self._game_beaten_flag:
             return
         goal = int(getattr(self, "_slot_game_goal", 0) or 0)
-        # The 100% goal needs every AP check as well as Raven Beak.
+
         if goal == 1:
             missing = set(getattr(self, "missing_locations", set()) or set())
             if missing:
@@ -5664,7 +5616,7 @@ class MetroidBreadContext(CommonContext):
                     len(missing),
                 )
                 return
-        # All Bosses needs every required boss and then Raven Beak.
+
         elif goal == 2:
             if not self._all_bosses_beaten_for_goal():
                 logger.info(
@@ -5676,7 +5628,7 @@ class MetroidBreadContext(CommonContext):
         self.finished_game = True
         logger.info("Victory detected (game beaten)")
 
-    # Send AP items to the game.
+
 
     async def send_items_to_game(self):
         """Grant the next AP item when the game reports it is ready."""
@@ -5685,7 +5637,7 @@ class MetroidBreadContext(CommonContext):
         if self.received_pickups is None or self.inventory_index is None:
             return
         if not self._collected_indices_synced:
-            # Read saved local pickups before granting items.
+
             return
         if not self._ready_for_item_grants():
             return
@@ -5759,7 +5711,7 @@ class MetroidBreadContext(CommonContext):
         item_name = self._resolve_item_name(item.item)
         assert self.received_pickups is not None and self.inventory_index is not None
 
-        # The patch keeps real resources on the player's own pickups.
+
         if self._should_skip_local_inworld_grant(item):
             logger.info(
                 "Skipping duplicate local grant for %s "
@@ -5803,10 +5755,10 @@ class MetroidBreadContext(CommonContext):
         )
         if not resources:
             logger.warning("No Dread mapping for AP item %s (%s); skipping grant", item.item, item_name)
-            # Advance the pickup count with ITEM_NONE so syncing continues.
+
             resources = [[{"item_id": "ITEM_NONE", "quantity": 0}]]
 
-        # Skip unique upgrades already owned if ReceivedPickups is still catching up.
+
         if self._inventory_already_has_unique_resources(resources):
             logger.info(
                 "Skipping duplicate inventory grant for %s "
@@ -5840,13 +5792,13 @@ class MetroidBreadContext(CommonContext):
             self.inventory_index,
         )
         try:
-            # Send without waiting so other Lua requests can continue.
+
             await self.run_lua_code(lua, wait_response=False)
         except Exception as e:
             logger.error("Failed to send item to game: %s", e)
             self.in_cooldown = False
 
-    # The /give command grants items for local testing.
+
 
     async def debug_give_item(self, requested_name: str) -> None:
         """Grant an item locally for testing, outside of multiworld sync."""
@@ -5910,7 +5862,7 @@ class MetroidBreadContext(CommonContext):
 async def main(args):
     dread_ip = getattr(args, "dread_ip", None) or "127.0.0.1"
     electron_ui = bool(getattr(args, "electron", False))
-    # Enable a file log by default for game and map problems.
+
     setup_dread_diagnostic_logging(dread_ip=dread_ip, electron_ui=electron_ui)
 
     ctx = MetroidBreadContext(args.connect, args.password)
@@ -5919,7 +5871,7 @@ async def main(args):
         ctx.username = args.name
     ctx.electron_ui = electron_ui
     if ctx.electron_ui:
-        # Use the command-line client; Electron handles the UI.
+
         ctx.emit_ui(
             "starting",
             ap_connected=False,
@@ -5941,7 +5893,7 @@ async def main(args):
     if getattr(args, "no_auto_dread", False):
         auto_dread = False
     if auto_dread:
-        # Retry quietly until the game's port 6969 opens.
+
         asyncio.create_task(ctx.ensure_dread_connected())
 
     if gui_enabled and not ctx.electron_ui:

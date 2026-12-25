@@ -11,15 +11,15 @@ import tempfile
 from pathlib import Path
 from collections import defaultdict
 
-# Load the Hollow Knight item mapping.
+
 try:
     from worlds.metroid_bread.patcher.hk_item_mapping import map_hk_item_to_dread, HOLLOW_KNIGHT_TO_DREAD_ITEM_MAP
 except ImportError:
-    # Also support running this file directly.
+
     try:
         from worlds.metroid_bread.patcher.hk_item_mapping import map_hk_item_to_dread, HOLLOW_KNIGHT_TO_DREAD_ITEM_MAP
     except ImportError:
-        # Use a small fallback if the mapping file is missing.
+
         def map_hk_item_to_dread(item_name):
             return "Missile Tank"
         HOLLOW_KNIGHT_TO_DREAD_ITEM_MAP = {"_default": "Missile Tank"}
@@ -200,87 +200,87 @@ def write_json(path, data):
 
 
 AP_TO_RANDOVANIA_ITEMS = {
-    # Map the launcher to missiles; this RDV format has no launcher item.
+
     "Missile Launcher": "Missile Tank",
     
-    # Match progressive item names to RDV.
+
     "Progressive Beam": "Progressive Beam",
     "Progressive Charge Beam": "Progressive Charge Beam", 
     "Progressive Bomb": "Progressive Bomb",
-    "Progressive Bombs": "Progressive Bomb",  # Also accept this name.
+    "Progressive Bombs": "Progressive Bomb",
     "Progressive Spin": "Progressive Spin",
     "Progressive Suit": "Progressive Suit",
-    "Progressive Missiles": "Progressive Missile",  # RDV uses the singular Missile name.
+    "Progressive Missiles": "Progressive Missile",
     
-    # Check beam names against RDV.
+
     "Wide Beam": "Wide Beam",
     "Plasma Beam": "Plasma Beam",
     "Wave Beam": "Wave Beam",
-    "Charge Beam": "Progressive Charge Beam",  # Charge Beam uses progressive stages in RDV.
-    "Diffusion Beam": "Progressive Charge Beam",  # Diffusion is the second Charge Beam stage.
+    "Charge Beam": "Progressive Charge Beam",
+    "Diffusion Beam": "Progressive Charge Beam",
     "Grapple Beam": "Grapple Beam",
     
-    # RDV treats these missile upgrades as separate pickups.
-    "Super Missile": "Super Missile",  # Keep this item name unchanged.
-    "Ice Missile": "Ice Missile",      # Keep this item name unchanged.
-    "Storm Missile": "Storm Missile",  # Keep this item name unchanged.
+
+    "Super Missile": "Super Missile",
+    "Ice Missile": "Ice Missile",
+    "Storm Missile": "Storm Missile",
     
-    # Morph Ball abilities.
+
     "Morph Ball": "Morph Ball",
-    "Bomb": "Progressive Bomb",  # Bombs use progressive stages in RDV.
-    "Cross Bomb": "Progressive Bomb",  # Cross Bomb is the second bomb stage.
-    "Power Bomb": "Power Bomb",  # Check whether RDV supports this pickup.
-    
-    # Check which Aeion abilities RDV supports.
-    "Phantom Cloak": "Phantom Cloak",  # Check this mapping before relying on it.
-    "Flash Shift": "Flash Shift",  # Check this mapping before relying on it.
-    "Pulse Radar": "Pulse Radar",  # Check this mapping before relying on it.
-    
-    # Suit items.
-    "Varia Suit": "Progressive Suit",  # Varia is a progressive suit stage.
-    "Gravity Suit": "Progressive Suit",  # Gravity is the second suit stage.
-    
-    # Check which movement items use progressive stages.
-    "Slide": "Missile Tank",  # Slide is always available; replace it with filler.
-    "Spider Magnet": "Spider Magnet",  # Check this mapping before relying on it.
+    "Bomb": "Progressive Bomb",
+    "Cross Bomb": "Progressive Bomb",
+    "Power Bomb": "Power Bomb",
+
+
+    "Phantom Cloak": "Phantom Cloak",
+    "Flash Shift": "Flash Shift",
+    "Pulse Radar": "Pulse Radar",
+
+
+    "Varia Suit": "Progressive Suit",
+    "Gravity Suit": "Progressive Suit",
+
+
+    "Slide": "Missile Tank",
+    "Spider Magnet": "Spider Magnet",
     "Speed Booster": "Speed Booster",
-    "Spin Boost": "Progressive Spin",  # Spin Boost uses progressive stages.
-    "Space Jump": "Progressive Spin",  # Space Jump is the second spin stage.
-    "Screw Attack": "Screw Attack",  # Check this mapping before relying on it.
+    "Spin Boost": "Progressive Spin",
+    "Space Jump": "Progressive Spin",
+    "Screw Attack": "Screw Attack",
     
-    # RDV may not support these EMMI weapon items.
-    "Omega Cannon": "Energy Tank",  # Use an Energy Tank instead.
-    "Omega Stream Beam": "Energy Tank",  # Use an Energy Tank instead.
+
+    "Omega Cannon": "Energy Tank",
+    "Omega Stream Beam": "Energy Tank",
     
-    # Match ammo and energy names to RDV.
+
     "Missile Tank": "Missile Tank",
     "Missile+ Tank": "Missile+ Tank",
     "Power Bomb Tank": "Power Bomb Tank",
     "Energy Tank": "Energy Tank",
     "Energy Part": "Energy Part",
     
-    # RDV may not support these upgrades.
-    "Speed Booster Upgrade": "Energy Part",  # Use the fallback item.
-    "Flash Shift Upgrade": "Energy Part",  # Use the fallback item.
+
+    "Speed Booster Upgrade": "Energy Part",
+    "Flash Shift Upgrade": "Energy Part",
     
-    # Check RDV's DNA item support.
-    "Metroid DNA": "Metroid DNA 2",  # RDV numbers its DNA items.
+
+    "Metroid DNA": "Metroid DNA 2",
     
-    # Skip Victory because it is an event.
-    "Raven Beak Defeated": None,  # Do not include this event in the rdvgame file.
+
+    "Raven Beak Defeated": None,
 }
 
 
 def map_ap_item_to_randovania(ap_item_name):
     """Convert AP item name to Randovania item name"""
     mapped = AP_TO_RANDOVANIA_ITEMS.get(ap_item_name, ap_item_name)
-    # Skip event items with no mapping.
+
     return mapped if mapped is not None else None
 
 
 
 
-# Read player details from the AP 0.6.7 and newer spoiler format.
+
 LOCATION_RE = re.compile(
     r"^(?P<region>.+?) - (?P<area>.+?) - (?P<node>.+) \((?P<location_player>[^)]+)\): (?P<item>.+) \((?P<item_player>[^)]+)\)$"
 )
@@ -299,21 +299,21 @@ def parse_spoiler(spoiler_path, our_player_name=None, debug_enabled=False):
             if not line_stripped:
                 continue
             
-            # Start reading after the Locations header.
+
             if line_stripped == "Locations:":
                 in_locations_section = True
                 if debug_enabled:
                     debug(f"Line {line_num}: Started Locations section", True)
                 continue
             
-            # Stop at the next spoiler section.
+
             if in_locations_section and line_stripped.endswith(":") and not " - " in line_stripped and not "(" in line_stripped:
-                # This header ends the locations section.
+
                 if debug_enabled:
                     debug(f"Line {line_num}: Found section header '{line_stripped}', stopping parse", True)
                 break
             
-            # Read only lines inside the locations section.
+
             if not in_locations_section:
                 continue
 
@@ -327,15 +327,15 @@ def parse_spoiler(spoiler_path, our_player_name=None, debug_enabled=False):
             area = m.group("area").strip()
             node = m.group("node").strip()
             item = m.group("item").strip()
-            item_player = m.group("item_player").strip()  # Read the item's owner.
+            item_player = m.group("item_player").strip()
             
-            # Check whether the item belongs to this player.
+
             is_ours = (item_player == our_player_name) if our_player_name else True
             
-            # Convert AP item names to RDV names.
+
             mapped_item = map_ap_item_to_randovania(item)
             
-            # Skip events and other items with no RDV match.
+
             if mapped_item is None:
                 debug(f"Skipping event item at {region} - {area} - {node}", debug_enabled)
                 continue
@@ -357,9 +357,9 @@ def build_template_map(template_data):
     """Build mapping for single-player dict format:"""
     locations = template_data["game_modifications"][0]["locations"]
     
-    # Check whether this is already a multiworld list.
+
     if isinstance(locations, list):
-        # Build placements from the multiworld list.
+
         mapping = {}
         for loc in locations:
             node_id = loc["node_identifier"]
@@ -367,11 +367,11 @@ def build_template_map(template_data):
             mapping[key] = loc
         return mapping
     
-    # Read the single-player dictionary format.
+
     mapping = {}
     for region, area_dict in locations.items():
         for area_key, item in area_dict.items():
-            # Example area key: Charge Tutorial/Pickup (Energy Tank).
+
             if "/" not in area_key:
                 continue
             area, node = area_key.split("/", 1)
@@ -426,7 +426,7 @@ def build_solo_locations(placements, debug_enabled=False):
     return locations
 
 
-# Keep the old name for existing callers.
+
 def build_multiworld_locations(placements, template_map=None, our_player_slot=1, player_names=None, debug_enabled=False):
     return build_solo_locations(placements, debug_enabled=debug_enabled)
 
@@ -463,13 +463,13 @@ def _extract_dread_world(template_data):
 def apply_placements(template_data, placements, our_player_slot=1, require_full_match=False, debug_enabled=False):
     """Apply item placements to template."""
     
-    # Build the template's location mapping.
+
     template_map = build_template_map(template_data)
     
-    # Check whether the seed has multiple players.
+
     is_mw = is_multiworld(placements)
     
-    # Export one player's Dread rdvgame even for an AP multiworld.
+
     if is_mw:
         print("[INFO] Archipelago multiworld detected")
         print("[INFO] Exporting solo Dread .rdvgame (foreign items as Nothing)")
@@ -483,7 +483,7 @@ def apply_placements(template_data, placements, our_player_slot=1, require_full_
     else:
         print(f"[INFO] Single-player detected - using dict format")
         
-        # Write the single-player dictionary format.
+
         return apply_placements_singleplayer(
             template_data,
             placements,
@@ -600,69 +600,69 @@ def update_config_counts(template_data, counts, debug_enabled=False):
     standard = config["standard_pickup_configuration"]["pickups_state"]
     ammo = config["ammo_pickup_configuration"]["pickups_state"]
     
-    # Clear normal pickup counts before applying this seed.
+
     for item_name in list(standard.keys()):
         if "num_shuffled_pickups" in standard[item_name]:
             standard[item_name]["num_shuffled_pickups"] = 0
     
-    # Set artifact options from the DNA item count.
+
     dna_count = sum(count for item, count in counts.items() if "Metroid DNA" in item)
     
-    # Allow templates with no artifact settings.
+
     try:
         if dna_count == 0:
             config["artifacts"]["required_artifacts"] = 0
             debug("artifacts: -> 0 (no DNA items in seed)", debug_enabled)
         else:
-            # Require only the DNA items actually in the pool.
+
             config["artifacts"]["required_artifacts"] = dna_count
             debug(f"artifacts: -> {dna_count} (DNA items present)", debug_enabled)
     except (KeyError, TypeError) as e:
         debug(f"Warning: Could not update artifacts config: {e}", debug_enabled)
     
-    # Handle progressive item counts separately.
+
     if "Progressive Beam" in counts and counts["Progressive Beam"] > 0:
         for beam in ["Wide Beam", "Plasma Beam", "Wave Beam"]:
             if beam in standard:
                 standard[beam]["num_shuffled_pickups"] = 0
                 debug(f"standard '{beam}': -> 0 (progressive beam active)", debug_enabled)
     
-    # Clear separate spin counts when using Progressive Spin.
+
     if "Progressive Spin" in counts and counts["Progressive Spin"] > 0:
         for spin in ["Spin Boost", "Space Jump"]:
             if spin in standard:
                 standard[spin]["num_shuffled_pickups"] = 0
                 debug(f"standard '{spin}': -> 0 (progressive spin active)", debug_enabled)
     
-    # Clear separate charge counts when using Progressive Charge Beam.
+
     if "Progressive Charge Beam" in counts and counts["Progressive Charge Beam"] > 0:
         for charge in ["Charge Beam", "Diffusion Beam"]:
             if charge in standard:
                 standard[charge]["num_shuffled_pickups"] = 0
                 debug(f"standard '{charge}': -> 0 (progressive charge active)", debug_enabled)
     
-    # Clear separate suit counts when using Progressive Suit.
+
     if "Progressive Suit" in counts and counts["Progressive Suit"] > 0:
         for suit in ["Varia Suit", "Gravity Suit"]:
             if suit in standard:
                 standard[suit]["num_shuffled_pickups"] = 0
                 debug(f"standard '{suit}': -> 0 (progressive suit active)", debug_enabled)
     
-    # Clear separate bomb counts when using Progressive Bomb.
+
     if "Progressive Bomb" in counts and counts["Progressive Bomb"] > 0:
         for bomb in ["Bomb", "Cross Bomb"]:
             if bomb in standard:
                 standard[bomb]["num_shuffled_pickups"] = 0
                 debug(f"standard '{bomb}': -> 0 (progressive bomb active)", debug_enabled)
     
-    # Clear separate missile counts when using Progressive Missile.
+
     if "Progressive Missile" in counts and counts["Progressive Missile"] > 0:
         for missile in ["Super Missile", "Ice Missile", "Storm Missile"]:
             if missile in standard:
                 standard[missile]["num_shuffled_pickups"] = 0
                 debug(f"standard '{missile}': -> 0 (progressive missile active)", debug_enabled)
 
-    # Replace template item counts with seed counts.
+
     for item, count in counts.items():
 
         if item in UNIQUE_UPGRADES:
@@ -677,11 +677,11 @@ def update_config_counts(template_data, counts, debug_enabled=False):
             debug(f"ammo '{item}': -> {count}", debug_enabled)
 
         else:
-            # Add upgrade settings missing from the template.
+
             standard[item] = {"num_shuffled_pickups": count}
             debug(f"added config entry for '{item}' = {count}", debug_enabled)
     
-    # Print final ammo and energy counts for checking.
+
     print("\n[OK] Final consumable counts in rdvgame:")
     if "Energy Tank" in counts:
         print(f"  Energy Tank: {counts['Energy Tank']}")
@@ -701,12 +701,12 @@ def extract_from_ap_output(ap_output_folder: str, player_name: str, player_slot:
     """Extract data from Archipelago output and create .rdvgame file"""
     print(f"Searching for spoiler log in: {ap_output_folder}")
     
-    # Check that the folder exists.
+
     if not os.path.exists(ap_output_folder):
         print(f"Error: Folder does not exist: {ap_output_folder}")
         return None
     
-    # Find the spoiler log or seed zip.
+
     spoiler_file = None
     zip_file = None
     
@@ -719,17 +719,17 @@ def extract_from_ap_output(ap_output_folder: str, player_name: str, player_slot:
             zip_file = os.path.join(ap_output_folder, file)
             print(f"Found zip file: {file}")
     
-    # Extract the spoiler if it is only available in a zip.
+
     temp_dir = None
     if not spoiler_file and zip_file:
         print(f"No direct spoiler found. Checking inside zip file...")
         try:
             with zipfile.ZipFile(zip_file, 'r') as zf:
-                # List the zip's files.
+
                 zip_contents = zf.namelist()
                 print(f"Files in zip: {zip_contents}")
                 
-                # Find the spoiler inside the zip.
+
                 spoiler_in_zip = None
                 for name in zip_contents:
                     if '_Spoiler.txt' in name:
@@ -737,7 +737,7 @@ def extract_from_ap_output(ap_output_folder: str, player_name: str, player_slot:
                         break
                 
                 if spoiler_in_zip:
-                    # Extract into a temporary folder.
+
                     temp_dir = tempfile.mkdtemp()
                     zf.extractall(temp_dir)
                     spoiler_file = os.path.join(temp_dir, spoiler_in_zip)
@@ -756,9 +756,9 @@ def extract_from_ap_output(ap_output_folder: str, player_name: str, player_slot:
             print(f"  - {file}")
         return None
     
-    # Find the template file.
+
     if template_path is None:
-        # Look for the template in the world folder.
+
         script_dir = Path(__file__).resolve().parents[1]
         template_path = script_dir / "dread_template.rdvgame"
         
@@ -769,18 +769,18 @@ def extract_from_ap_output(ap_output_folder: str, player_name: str, player_slot:
     
     print(f"Using template: {template_path}")
     
-    # Read the template.
+
     try:
         template_data = load_json(template_path)
     except Exception as e:
         print(f"Error loading template: {e}")
         return None
     
-    # Find our player name for multiworld handling.
+
     our_player_name = player_name
     print(f"Our player: {our_player_name} (slot {player_slot})")
     
-    # Read the spoiler placements.
+
     try:
         placements = parse_spoiler(spoiler_file, our_player_name=our_player_name, debug_enabled=debug_enabled)
         print(f"Parsed {len(placements)} item placements")
@@ -788,7 +788,7 @@ def extract_from_ap_output(ap_output_folder: str, player_name: str, player_slot:
         print(f"Error parsing spoiler: {e}")
         return None
     
-    # Apply this player's placements.
+
     try:
         counts, multiworld_items = apply_placements(
             template_data, 
@@ -807,14 +807,14 @@ def extract_from_ap_output(ap_output_folder: str, player_name: str, player_slot:
         traceback.print_exc()
         return None
     
-    # Update item settings.
+
     try:
         update_config_counts(template_data, counts, debug_enabled)
     except Exception as e:
         print(f"Error updating config: {e}")
         return None
     
-    # Write the output file.
+
     output_path = os.path.join(ap_output_folder, f"AP_{player_name}_Dread.rdvgame")
     try:
         write_json(output_path, template_data)
@@ -824,7 +824,7 @@ def extract_from_ap_output(ap_output_folder: str, player_name: str, player_slot:
         print(f"Error writing output: {e}")
         return None
     
-    # Remove temporary files.
+
     if temp_dir and os.path.exists(temp_dir):
         import shutil
         shutil.rmtree(temp_dir)
@@ -874,7 +874,7 @@ def main():
     parser.add_argument("--player", help="Player name/number (for multiworld detection)", default="Player 1")
     parser.add_argument("--slot", type=int, help="Player slot number (1-indexed, for multiworld)", default=1)
     
-    # Arguments used by the GUI.
+
     parser.add_argument("output_folder", nargs="?", help="AP output folder (GUI mode)")
     parser.add_argument("player_name", nargs="?", help="Player name (GUI mode)")
 
@@ -883,7 +883,7 @@ def main():
 
     args = parser.parse_args()
 
-    # The GUI passes an output folder and player name.
+
     if args.output_folder and args.player_name:
         result = extract_from_ap_output(
             args.output_folder,
@@ -894,7 +894,7 @@ def main():
         )
         sys.exit(0 if result else 1)
     
-    # The command line requires --template, --spoiler, and --out.
+
     if not all([args.template, args.spoiler, args.out]):
         print("Error: CLI mode requires --template, --spoiler, and --out")
         print("   or: Provide output_folder and player_name for GUI mode")

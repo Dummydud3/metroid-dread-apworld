@@ -48,7 +48,7 @@
     includedDefault: 2,
   };
 
-  // Match the defaults in Options.py.
+
   const COSMETICS = [
     ["show_boss_lifebar", "Show Boss Lifebar", true],
     ["show_enemy_life", "Show Enemy Life", false],
@@ -135,6 +135,7 @@
   const DOOR_LOCK = [
     ["vanilla", "Vanilla"],
     ["individual_doors", "Individual Doors"],
+    ["door_types", "Door Types"],
   ];
 
   const TRANSPORT = [
@@ -154,7 +155,7 @@
     "itorash",
   ];
 
-  // Use the door names accepted by Options.py and RDV.
+
   const DOORS_TO_CHANGE_KEYS = [
     "Access Open",
     "Charge Beam Door",
@@ -169,17 +170,11 @@
   ];
 
   const CHANGE_DOORS_TO_KEYS = [
-    "Bomb Door",
     "Charge Beam Door",
-    "Cross Bomb Door",
-    "Diffusion Beam Door",
     "Grapple Beam Door",
-    "Ice Missile Door",
     "Missile Door",
     "Plasma Beam Door",
     "Power Beam Door",
-    "Power Bomb Door",
-    "Storm Missile Door",
     "Super Missile Door",
     "Wave Beam Door",
     "Wide Beam Door",
@@ -189,7 +184,7 @@
 
   const DEFAULT_CHANGE_DOORS_TO = new Set(CHANGE_DOORS_TO_KEYS);
 
-  // Use the trick names and levels from Dread's header.json.
+
   const TRICK_LEVEL_LABEL = {
     disabled: "Disabled",
     beginner: "Beginner",
@@ -205,7 +200,7 @@
     hard: "expert",
   };
 
-  // Each entry contains a key, label, default, and allowed levels.
+
   const TRICKS = [
     ["combat_tricks", "Combat", "beginner", ["disabled", "beginner", "intermediate", "advanced", "expert", "ludicrous"]],
     ["knowledge_tricks", "Knowledge", "disabled", ["disabled", "beginner", "intermediate", "advanced"]],
@@ -253,11 +248,11 @@
     unsubStatus: null,
     unsubPatchLog: null,
     unsubPatchProgress: null,
-    // Keep unknown settings in the last loaded YAML block.
+
     yamlLoadedDread: null,
-    // Hide debug log lines by default.
+
     debugLogs: false,
-    // Output layouts: ryujinx or atmosphere.
+
     modCompatibility: "ryujinx",
     ryujinxOutputPath: "",
     atmosphereOutputPath: "",
@@ -268,7 +263,7 @@
   function normalizeTrickLevel(raw, allowed, fallback) {
     let v = String(raw == null ? "" : raw).toLowerCase();
     if (LEGACY_TRICK_LEVEL[v]) v = LEGACY_TRICK_LEVEL[v];
-    // Treat the old expert setting as level 5, Ludicrous.
+
     if (v === "expert" && allowed && !allowed.includes("expert") && allowed.includes("ludicrous")) {
       v = "ludicrous";
     }
@@ -291,7 +286,7 @@
     return false;
   }
 
-  /* Use help for the selected option value when available. */
+
   function resolveYamlHint(hintKey, anchor, labelText) {
     const map = window.YAML_OPTION_HINTS || {};
     const lab = anchor?.closest?.("label");
@@ -390,7 +385,7 @@
     const pad = 8;
     let left = rect.left;
     let top = rect.bottom + 6;
-    // Measure after adding the element.
+
     const pw = pop.offsetWidth;
     const ph = pop.offsetHeight;
     if (left + pw > window.innerWidth - pad) left = Math.max(pad, window.innerWidth - pw - pad);
@@ -532,7 +527,7 @@
       lab.appendChild(input);
       lab.appendChild(span);
       const hintKey = `${key}::${val}`;
-      // Use help for each selected value instead of the whole set.
+
       if (yamlHintText(hintKey)) {
         lab.appendChild(makeInfoButton(hintKey, val));
       }
@@ -547,14 +542,14 @@
   }
 
   function writeOptionSet(key, values) {
-    if (values == null) return; // Keep the defaults from buildYamlForm.
+    if (values == null) return;
     const set = new Set(Array.isArray(values) ? values : []);
     document.querySelectorAll(`[data-yaml-set="${key}"]`).forEach((el) => {
       el.checked = set.has(el.value);
     });
   }
 
-  /* Menus and views. */
+
 
   function setView(view) {
     state.view = view;
@@ -580,12 +575,12 @@
     $("stage-connect").hidden = stage !== "connect";
     $("stage-patch").hidden = stage !== "patch";
     $("stage-client").hidden = stage !== "client";
-    // Hide the shared log when the patch screen shows its own log.
+
     const mainLog = $("main-log-wrap");
     if (mainLog) {
       mainLog.hidden = stage === "patch";
     }
-    // Keep the log closed while connecting or patching.
+
     if (stage !== "patch") {
       setMainLogExpanded(stage === "client");
     }
@@ -610,7 +605,7 @@
     btn.addEventListener("click", () => setView(btn.dataset.view));
   });
 
-  /* Log display. */
+
 
   function isLogPinnedToBottom(el, slackPx = 64) {
     return el.scrollHeight - el.scrollTop - el.clientHeight <= slackPx;
@@ -660,7 +655,7 @@
       el.appendChild(line);
     }
     scrollLogIfPinned(el, pin);
-    // Save main log lines created by the renderer.
+
     if (persist && (!target || target === $("log")) && hub.appendHubLog) {
       hub.appendHubLog(cleaned.endsWith("\n") ? cleaned : `${cleaned}\n`).catch(() => {});
     }
@@ -684,9 +679,9 @@
     }
     const text = payload.text || "";
     const level = payload.level === "debug" ? "debug" : "normal";
-    // The main process already saves these log lines.
+
     appendPlainLine(text, null, level, { persist: false });
-    // Read AP_VOL reports even when debug logs are hidden.
+
     ingestVolumeLog(text);
   }
 
@@ -740,11 +735,11 @@
     return blob.includes("password");
   }
 
-  // Stop dropped files from replacing the app page.
+
   window.addEventListener("dragover", (e) => e.preventDefault());
   window.addEventListener("drop", (e) => e.preventDefault());
 
-  /* YAML editor. */
+
 
   async function loadStartingLocationOptions() {
     const sel = $("yaml-start");
@@ -754,7 +749,7 @@
       if (!res.ok) return;
       const starts = await res.json();
       for (const s of starts) {
-        if (s.default) continue; // Included in the default option.
+        if (s.default) continue;
         const opt = document.createElement("option");
         opt.value = s.key;
         opt.textContent = s.label;
@@ -762,7 +757,7 @@
       }
       sel.dataset.startsLoaded = "1";
     } catch (_) {
-      /* The list is optional. */
+
     }
   }
 
@@ -818,7 +813,7 @@
     const syncDoorSets = () => {
       const rdv = document.querySelector('[data-yaml="randovania_door_rando"]');
       const on =
-        $("yaml-door-lock")?.value === "individual_doors" || Boolean(rdv && rdv.checked);
+        ["individual_doors", "door_types"].includes($("yaml-door-lock")?.value) || Boolean(rdv && rdv.checked);
       const wrap = $("yaml-door-sets");
       if (wrap) wrap.hidden = !on;
     };
@@ -905,7 +900,7 @@
         });
         const reqWrap = requireEl?.closest("label");
         if (reqWrap) reqWrap.style.opacity = vanilla ? "0.45" : "";
-        // Vanilla Flash Shift includes two fixed dashes.
+
         const includedWrap = $("yaml-flash-included-wrap");
         const includedInp = includedWrap?.querySelector("input");
         if (vanilla) {
@@ -980,7 +975,7 @@
       tricks.appendChild(lab);
     }
 
-    // Reverse Grapple is an on/off option; RDV calls it Beginner.
+
     appendCheck(tricks, "reverse_grapple_block", "Reverse Grapple Block", { span: true });
 
     const syncDnaDeps = () => {
@@ -1029,7 +1024,7 @@
     const dread = (config && config["Metroid Bread"]) || {};
     $("yaml-name").value = config.name || "DreadPlayer";
 
-    // Convert old DNA settings to required_dna.
+
     if (dread.required_dna == null && dread.game_goal === "dna_hunt") {
       const pct = Number(dread.dna_required);
       const count = Number(dread.dna_count);
@@ -1038,7 +1033,7 @@
       else dread.required_dna = 8;
       dread.game_goal = "defeat_raven_beak";
     }
-    // Remove the old DNA-hunt goal; keep Raven Beak and 100%.
+
     if (dread.game_goal === "dna_hunt") dread.game_goal = "defeat_raven_beak";
 
     document.querySelectorAll("[data-yaml]").forEach((el) => {
@@ -1102,7 +1097,7 @@
       ...(state.yamlLoadedDread || {}),
       progression_balancing: 50,
     };
-    // Remove old Hub DNA-hunt fields; keep game_goal.
+
     if (dread.game_goal === "dna_hunt") dread.game_goal = "defeat_raven_beak";
     delete dread.dna_count;
     delete dread.dna_required;
@@ -1119,12 +1114,12 @@
     dread.change_doors_to = readOptionSet("change_doors_to");
     dread.disabled_lights = readOptionSet("disabled_lights");
 
-    // Vanilla Flash Shift includes two chain dashes.
+
     if (dread[FLASH_SHIFT.vanillaKey]) {
       dread[FLASH_SHIFT.includedKey] = FLASH_SHIFT.includedDefault;
     }
 
-    // Keep door sets when door randomization is off so saving does not lose them.
+
     state.yamlLoadedDread = { ...dread };
     return {
       name: $("yaml-name").value.trim() || "DreadPlayer",
@@ -1232,7 +1227,7 @@
   }
 
   function startKitHighlightKeys(result) {
-    // Highlight the start or starting items only when that field caused the error.
+
     if (!result) return [];
     const title = String(result.title || "");
     const keys = [];
@@ -1304,7 +1299,7 @@
         altEl.textContent = "";
       }
     }
-    // Clear old start highlights before showing the current check result.
+
     ["yaml-start-field", "yaml-kit-field"].forEach((id) => {
       const field = $(id);
       if (!field) return;
@@ -1322,7 +1317,7 @@
 
   function scheduleYamlValidation({ immediate = false } = {}) {
     if (!hub.probeYamlStartSphere0) return;
-    // Cancel pending checks as soon as settings change.
+
     if (yamlProbeTimer) {
       clearTimeout(yamlProbeTimer);
       yamlProbeTimer = null;
@@ -1425,11 +1420,11 @@
       return;
     }
     $("yaml-status").textContent = `Saved ${result.path}`;
-    // Fill in the client's slot name.
+
     $("slot").value = config.name;
   });
 
-  /* Client status. */
+
 
   function setPill(el, on) {
     el.dataset.state = on ? "on" : "off";
@@ -1460,7 +1455,7 @@
       return;
     }
     if (st.type === "ap_error" || st.type === "password_required") {
-      // Open the log when connecting fails.
+
       setMainLogExpanded(true);
       appendPlainLine(`[app] ${st.error || "Archipelago error"}`);
       if (st.detail) appendPlainLine(String(st.detail));
@@ -1470,7 +1465,7 @@
         appendPlainLine(`[app] Server errors: ${list}`);
       }
       if (state.connecting || state.running || st.type === "password_required") {
-        // Stop the old Python process so Connect can start a new one.
+
         hub.stopClient().catch(() => {});
         if (isPasswordGateError(st)) {
           promptForRoomPassword(
@@ -1491,7 +1486,7 @@
       return;
     }
     if (st.type === "ap_disconnect") {
-      // Log a dropped connection but let the client reconnect.
+
       appendPlainLine(`[app] Archipelago disconnected: ${st.error || "connection lost"}`);
       if (st.detail) appendPlainLine(String(st.detail));
       if (st.exception) appendPlainLine(`[app] Exception: ${st.exception}`);
@@ -1565,7 +1560,7 @@
       setPill($("pill-ap"), false);
       setPill($("pill-game"), false);
       $("btn-connect").disabled = false;
-      // Clear Connecting when the client exits or crashes.
+
       if (wasConnecting) {
         setMainLogExpanded(true);
         const msg =
@@ -1667,13 +1662,13 @@
     const raw = $("server").value.trim();
     if (!raw) return;
 
-    // Accept Text Client connection text or a plain host and port.
+
     const parsed =
       typeof hub.parseConnectServer === "function"
         ? hub.parseConnectServer(raw)
         : null;
     if (!parsed) {
-      // Without preload helpers, accept only the existing URL forms.
+
       const roomMatch = raw.match(/\/room\/([A-Za-z0-9_-]+)/i);
       if (roomMatch) state.roomId = roomMatch[1];
       if (!/^archipelago:\/\//i.test(raw) && !/^wss?:\/\//i.test(raw)) return;
@@ -1687,7 +1682,7 @@
         const room = u.searchParams.get("room");
         if (room) state.roomId = room;
       } catch (_) {
-        /* Leave invalid connection text for the user to correct. */
+
       }
       return;
     }
@@ -1695,21 +1690,21 @@
     if (parsed.room) state.roomId = parsed.room;
     if (parsed.server) $("server").value = parsed.server;
     if (parsed.hasUserinfo) {
-      // Use account details from the server text first.
+
       if (parsed.slot) $("slot").value = parsed.slot;
       $("password").value = normalizeUriPassword(parsed.password);
     }
   }
 
   async function gateOnRoomInfo(server, password) {
-    // Read RoomInfo to find out whether a password is required.
+
     setConnectStatus("Checking room…");
     appendPlainLine(`[app] RoomInfo probe starting for ${server}`);
     let room;
     try {
       room = await hub.probeRoomInfo(server);
     } catch (err) {
-      // Try normal Connect if the initial server check fails.
+
       appendPlainLine(`[app] RoomInfo probe threw: ${err && err.stack ? err.stack : err}`);
       appendPlainLine("[app] Continuing to Connect — Python client will report the real failure.");
       return { action: "connect", password: normalizeUriPassword(password) };
@@ -1748,7 +1743,7 @@
 
   async function connect() {
     if (state.connecting) return;
-    // Stop any Python process left by the previous connection attempt.
+
     if (state.running) {
       appendPlainLine("[app] Stopping previous client before Connect…");
       await hub.stopClient();
@@ -1766,7 +1761,7 @@
       return;
     }
 
-    // Treat None and empty URL passwords as no password.
+
     $("password").value = normalizeUriPassword($("password").value);
     const hasPassword = Boolean(normalizeUriPassword($("password").value));
     appendPlainLine(
@@ -1791,7 +1786,7 @@
       return;
     }
 
-    // Start waiting before launching Python so patch_files_ready cannot be missed.
+
     const earlyWait = waitForServerSpoiler(50000);
     setConnectStatus("Connecting…");
     appendPlainLine("[app] Spawning Metroid Bread Python client…");
@@ -1802,14 +1797,14 @@
     state.unsubStatus = hub.onStatus((st) => applyStatus(st));
 
     const result = await hub.startClient({
-      // Try ws:// first, like Text Client and CommonClient.
+
       server,
       slot,
       password: gate.password,
       dreadIp: $("dread-ip").value.trim() || "127.0.0.1",
       autoConnectDread: false,
     });
-    // Save the same pending request for onApConnected.
+
     state._earlyServerSpoilerPromise = earlyWait;
 
     if (!result.ok) {
@@ -1831,7 +1826,7 @@
     state.running = true;
     appendPlainLine("[app] Python client running — waiting for Archipelago handshake…");
 
-    // Reset Connect if the server never confirms the connection.
+
     const connectGeneration = (state._connectGeneration =
       (state._connectGeneration || 0) + 1);
     setTimeout(() => {
@@ -1870,7 +1865,7 @@
     appendPlainLine("[app] Disconnected.");
   }
 
-  /* Patch screen. */
+
 
   function bindPatchLog() {
     if (state.unsubPatchLog) state.unsubPatchLog();
@@ -2012,7 +2007,7 @@
     setStage("client");
   }
 
-  /* Volume window. */
+
 
   const VOLUME_CHANNELS = [
     { id: "vol-master", channel: "master", prop: "fMainVolume" },
@@ -2172,13 +2167,13 @@
     if (e.key === "Escape" && volumeModalOpen) closeVolumeModal();
   });
 
-  /* Main client actions. */
+
 
   $("btn-connect").addEventListener("click", () => connect());
   $("btn-disconnect").addEventListener("click", () => disconnect());
   $("server").addEventListener("change", fillFromServerField);
   $("server").addEventListener("blur", fillFromServerField);
-  // Retry Connect when Enter is pressed in the password field.
+
   $("password").addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
@@ -2326,7 +2321,7 @@
   $("btn-clear-log").addEventListener("click", () => {
     $("log").textContent = "";
   });
-  // Keep summary buttons from opening or closing the details panel.
+
   const mainLogActions = $("main-log-actions");
   if (mainLogActions) {
     mainLogActions.addEventListener("click", (e) => e.stopPropagation());
@@ -2375,7 +2370,7 @@
     $("cmd").value = "";
   });
 
-  /* App startup. */
+
 
   async function boot() {
     buildYamlForm();
@@ -2401,7 +2396,7 @@
     applyDebugLogsPreference(Boolean(cfg.debug_logs));
     if (cfg.room_id) state.roomId = cfg.room_id;
 
-    // The launcher may pass a full archipelago:// URL as the server.
+
     if (/^archipelago:\/\//i.test($("server").value.trim())) {
       fillFromServerField();
     }
@@ -2428,7 +2423,7 @@
 
     setView("client");
 
-    // Read RoomInfo, connect or ask for a password, then patch.
+
     const shouldAutoConnect =
       !state.running &&
       Boolean(cfg.auto_connect_ap) &&
@@ -2437,7 +2432,7 @@
     if (shouldAutoConnect) {
       appendPlainLine("[app] Launcher URI detected — checking room, then connecting…");
       setConnectStatus("Connecting from Archipelago link…");
-      // Clear the launch request so opening the UI again cannot reconnect.
+
       hub
         .saveConfig({ auto_connect_ap: false, launcher_uri: cfg.launcher_uri || "" })
         .catch(() => {});

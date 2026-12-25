@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Iterable, List, Optional, Sequence, Tuple
 
-# Known ADAM terminal actors from RDV and the patcher template.
+
 ADAM_HINT_TERMINALS: List[dict] = [
     {"hint_id": "CAVE_1", "accesspoint_actor": {"scenario": "s010_cave", "actor": "PRP_CV_AccessPoint001"}},
     {"hint_id": "CAVE_2", "accesspoint_actor": {"scenario": "s010_cave", "actor": "PRP_CV_AccessPoint002"}},
@@ -19,7 +19,7 @@ ADAM_HINT_TERMINALS: List[dict] = [
     {"hint_id": "SHIP_1", "accesspoint_actor": {"scenario": "s080_shipyard", "actor": "accesspoint_000"}},
 ]
 
-# Hint these main items first, in list order.
+
 INTERESTING_ITEMS = (
     "Morph Ball",
     "Bomb",
@@ -59,7 +59,7 @@ JOKE_HINTS = (
     "{c4}Nothing to report. The Chozo archives are being reorganized.{c0}",
 )
 
-Placement = Tuple  # Hint fields: region, area, node, item, owner, and local ownership.
+Placement = Tuple
 
 
 def _display_item(name: str) -> str:
@@ -93,9 +93,9 @@ def pick_hint_candidates(
     scored: List[Tuple[int, str, str]] = []
     seen_items = set()
     for region, area, node, item, item_player, is_ours in placements:
-        # Hint the item's placement region when the item belongs to us.
+
         if our_player and item_player != our_player and not is_ours:
-            # Prefer our own main items over foreign ones in our world.
+
             pass
         rank = _interesting_rank(item)
         if rank >= 999:
@@ -104,7 +104,7 @@ def pick_hint_candidates(
         if key in seen_items:
             continue
         seen_items.add(key)
-        # Give local items a small preference.
+
         if not is_ours:
             rank += 100
         scored.append((rank, item, region))

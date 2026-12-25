@@ -3,118 +3,25 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List
 import json
 
-# Register the launcher before importing the world so it stays available on import failure.
+
 try:
     from . import launcher  # noqa: F401
 except ImportError:
     pass
 
 from BaseClasses import Tutorial, ItemClassification
-from Fill import FillError
 from worlds.AutoWorld import World, WebWorld
 from .Items import MetroidBreadItem, item_table, item_name_groups
-from .Locations import MetroidBreadLocation, location_table, location_name_groups
+from .Locations import location_table, location_name_groups
 from .Options import MetroidBreadOptions, metroid_bread_option_groups
 from .Regions import create_regions
 from .Rules import set_rules
 from worlds.metroid_bread.logic.dread_logic import DreadLogic
-from worlds.metroid_bread.logic.starting_locations import get_by_option_key, get_default, load_starting_locations
-from worlds.metroid_bread.logic import DoorRando
-from worlds.metroid_bread.logic import DoorRandoAssigner
-from worlds.metroid_bread.logic import RdvDoorRando
 from worlds.metroid_bread.logic import StartKit
-from worlds.metroid_bread.logic import TransportRando
-from worlds.metroid_bread.logic import victory_clearance
 from worlds.metroid_bread.logic.logic_options import collect_logic_options_from_options
-
-_GOAL_NODE = ("Itorash", "Raven Beak Arena", "Boss - Raven Beak")
-
-# Without combat tricks, fights use damage and energy requirements.
-_COMBAT_OFF_MIN_ENERGY = 799
-
-# Minimum part of the world a full inventory must reach from this start.
-_MIN_START_COVERAGE = 0.8
-
-# Minimum checks reachable with just the starting items.
-_MIN_START_CHECKS = StartKit.MIN_START_LOCATIONS
-
-# Retry the layout, relax door locks, then try the normal layout.
-_GRAPH_REROLL_ATTEMPTS = 2
-_DOOR_SOFTEN_PASSES = 3
-_DOOR_SOFTEN_TOP_K = 6
-
-# Items tried to open more checks near the start.
-_SPHERE_OPENERS = (
-    "Morph Ball",
-    "Bomb",
-    "Charge Beam",
-    "Spider Magnet",
-    "Grapple Beam",
-    "Speed Booster",
-    "Phantom Cloak",
-    "Wide Beam",
-    "Power Bomb",
-    "Varia Suit",
-    "Flash Shift",
-    "Screw Attack",
-)
-
-# Boss and EMMI pickups that can hold DNA.
-_BOSS_EMMI_LOCATION_SUBSTR = (
-    "Corpius Arena",
-    "Kraid Arena",
-    "Drogyga Arena",
-    "Escue Arena",
-    "Golzuna Arena",
-    "Central Unit Access",
-    "Purple EMMI Arena",
-    "Orange EMMI Introduction",
-    "Yellow EMMI Introduction",
-    "Proto EMMI Introduction",
-    "Above Z-57 Fight - Pickup (Z-57)",
-)
-
-_EMMI_DNA_SUBSTR = (
-    "Central Unit Access",
-    "Purple EMMI Arena",
-    "Orange EMMI Introduction",
-)
-
-_BOSS_DNA_SUBSTR = (
-    "Corpius Arena",
-    "Kraid Arena",
-    "Drogyga Arena",
-    "Escue Arena",
-    "Golzuna Arena",
-    "Above Z-57 Fight - Pickup (Z-57)",
-    "Central Unit Access",
-    "Purple EMMI Arena",
-    "Orange EMMI Introduction",
-)
-
-# Prefer boss and EMMI rewards for DNA; use Central Unit Access when needed.
-_ARENA_DNA_SUBSTR = (
-    "Corpius Arena",
-    "Kraid Arena",
-    "Drogyga Arena",
-    "Escue Arena",
-    "Golzuna Arena",
-    "Above Z-57 Fight - Pickup (Z-57)",
-    "Purple EMMI Arena",
-    "Orange EMMI Introduction",
-)
-
-# Intro pickups may look late when starting outside Artaria.
-_STALE_INTRO_DNA_SUBSTR = (
-    "Charge Tutorial",
-    "Melee Tutorial Room",
-    "EMMI Zone First Entrance",
-    "Proto EMMI Introduction",
-    "First Tutorial",
-)
 
 
 class MetroidBreadWeb(WebWorld):
@@ -146,104 +53,25 @@ class MetroidBreadWorld(World):
     location_name_groups = location_name_groups
 
     required_client_version = (0, 4, 0)
+    explicit_indirect_conditions = True
 
-    # Save these values for the spoiler and patcher.
+
     door_assignments: dict
     door_patches: list
-    # Give these doors new locks after placing items.
-    door_shuffled_keys: list
-    # Keep these doors as Power Beam doors during and after item placement.
-    door_fill_assist_keys: list
-    # Leave the doors near the start unchanged.
-    door_protected_keys: list
-    # Door pairs and Power Beam doors used while placing items.
-    rdv_door_pairs: list
-    rdv_unlock_nodes: list
-    rdv_door_stats: dict
     transport_matching: dict
     elevator_patches: list
     patch_extras: dict
     start_kit: list
     recommended_start_kit: list
-    # Keep enough boss or EMMI pickups to hold the DNA.
-    forced_boss_locations: set
 
     def generate_early(self):
+        from .logic.generation import generate_layout
         self.logic = DreadLogic(self)
-        self.door_assignments = {}
-        self.door_patches = []
-        self.door_shuffled_keys = []
-        self.door_fill_assist_keys = []
-        self.door_protected_keys = []
-        self.rdv_door_pairs = []
-        self.rdv_unlock_nodes = []
-        self.rdv_door_stats = {}
-        self.transport_matching = {}
-        self.elevator_patches = []
-        self.patch_extras = {}
-        self.start_kit = []
-        self.recommended_start_kit: list = []
-        self.forced_boss_locations = set()
-        self.early_expand_pins: List[str] = []
+        generate_layout(self)
 
-        # Raven Beak already requires at least 90% of reachable checks.
-        if self.options.accessibility == "minimal":
-            self.options.accessibility.value = self.options.accessibility.option_items
-            goal_val = int(self.options.game_goal.value)
-            if goal_val == 1:
-                goal_note = "100% clearance"
-            elif goal_val == 2:
-                goal_note = "90% clearance + all bosses"
-            else:
-                goal_note = "90% clearance"
-            print(
-                f"[Metroid Bread Player {self.player}] accessibility "
-                f"'minimal' upgraded to 'items' (victory implies {goal_note})"
-            )
-
-        # Low tank energy can block Gold Chozo and Raven Beak without combat tricks.
-        self._ensure_combat_energy_viable()
-
-        self._resolve_starting_location()
-
-        # Most starts have no reachable pickups without starting items.
-        self._roll_start_kit()
-        vanilla_kit = list(self.start_kit)
-
-        want_doors = (
-            self.options.door_lock_rando.value == 1 or self._uses_rdv_door_algo()
-        )
-        want_transports = self.options.transport_rando.value == 1
-        if want_doors or want_transports:
-            accepted, last_preflight = self._try_graph_rerolls(vanilla_kit)
-            if (
-                not accepted
-                and self.door_assignments
-                and self._try_door_soften_passes(vanilla_kit)
-            ):
-                accepted = True
-                last_preflight = None
-            if not accepted and (self.door_assignments or self.transport_matching):
-                self._revert_randomizers(vanilla_kit)
-                if last_preflight is not None:
-                    print(
-                        f"[Metroid Bread Player {self.player}] "
-                        f"door/transport preflight failed after re-rolls"
-                        f"{' + door soften' if want_doors else ''} "
-                        f"({last_preflight}); reverted to vanilla graph"
-                    )
-
-        # Do not allow the starting items to reach Raven Beak immediately.
-        if self._start_kit_reaches_goal() or not self._kit_is_ok():
-            self._roll_start_kit()
-
-        # A small starting area may fill up with items that open nothing.
-        self._compute_early_expand_pins()
-
-        self._compute_forced_boss_locations()
-        victory_clearance.assert_graph_preflight(self)
-        self._downgrade_full_accessibility_if_needed()
-        self._build_patch_extras_base()
+    def _planned_item_counts(self):
+        from .logic.item_pool import planned_item_counts
+        return planned_item_counts(self.options)
 
     def _build_patch_extras_base(self) -> None:
         room_name = ("NEVER", "ALWAYS", "WITH_FADE")[int(self.options.room_name_display.value)]
@@ -252,15 +80,15 @@ class MetroidBreadWorld(World):
         ]
         required = int(self.options.required_dna.value)
         goal = int(self.options.game_goal.value)
-        # ODR adds the Itorash ADAM door only when artifacts are required.
+
         patch_artifacts = max(required, 1) if goal == 2 else required
         self.patch_extras = {
             "door_patches": self.door_patches,
             "elevators": self.elevator_patches,
             "game_goal": goal,
-            # Artifact count used by the patcher; All Bosses may require at least one.
+
             "required_artifacts": patch_artifacts,
-            # Use the YAML DNA count for hints and the client goal check.
+
             "required_dna": required,
             "hint_all_dna": bool(self.options.hint_all_dna.value) and required > 0,
             "cosmetic_combat": {
@@ -313,7 +141,7 @@ class MetroidBreadWorld(World):
             ),
             "start_with_pulse_radar": bool(self.options.start_with_pulse_radar.value),
             "starting_items": StartKit.odr_starting_items(self.start_kit, options=self.options),
-            # Save the logic layout for the client tracker.
+
             "transport_matching": dict(self.transport_matching or {}),
             "door_assignments": [
                 {"scenario": scenario, "actor": actor, "weakness": weakness}
@@ -323,315 +151,6 @@ class MetroidBreadWorld(World):
             ],
         }
 
-    def _start_checks(self) -> int:
-        return StartKit.start_checks(self, StartKit.kit_counts(self.start_kit))
-
-    def _opener_pool_name(self, name: str) -> str:
-        """Map a logic opener to the shuffled pool name under progressive options."""
-        if name in ("Wide Beam", "Plasma Beam", "Wave Beam") and self.options.progressive_beams:
-            return "Progressive Beam"
-        if name in ("Charge Beam", "Diffusion Beam") and self.options.progressive_charge:
-            return "Progressive Charge Beam"
-        if name in ("Bomb", "Cross Bomb") and self.options.progressive_bombs:
-            return "Progressive Bombs"
-        if name in ("Varia Suit", "Gravity Suit") and self.options.progressive_suit:
-            return "Progressive Suit"
-        if name in ("Spin Boost", "Space Jump") and self.options.progressive_spin:
-            return "Progressive Spin"
-        return name
-
-    def _start_sphere_expands(self) -> bool:
-        """True when assumed fill can grow past sphere 0."""
-        counts = StartKit.kit_counts(self.start_kit)
-        early = self.logic.reachable_pickup_names(counts)
-        if len(early) < _MIN_START_CHECKS:
-            return False
-        sim = dict(counts)
-        added = 0
-        for name in _SPHERE_OPENERS:
-            grant = self._opener_pool_name(name)
-            if sim.get(grant, 0) > 0:
-                continue
-            sim[grant] = sim.get(grant, 0) + 1
-            added += 1
-            if added >= len(early):
-                break
-        expanded = self.logic.reachable_pickup_names(sim)
-        return len(expanded) >= len(early) + _MIN_START_CHECKS
-
-    def _compute_early_expand_pins(self) -> None:
-        """When sphere-0 has only ``_MIN_START_CHECKS`` slots, pin the openers that"""
-        self.early_expand_pins = []
-        counts = StartKit.kit_counts(self.start_kit)
-        early = self.logic.reachable_pickup_names(counts)
-        if len(early) != _MIN_START_CHECKS:
-            return
-        if not self._start_sphere_expands():
-            return
-
-        sim = dict(counts)
-        pins: List[str] = []
-        for name in _SPHERE_OPENERS:
-            grant = self._opener_pool_name(name)
-            if sim.get(grant, 0) > 0:
-                continue
-            sim[grant] = sim.get(grant, 0) + 1
-            pins.append(grant)
-            if len(self.logic.reachable_pickup_names(sim)) >= len(early) + _MIN_START_CHECKS:
-                break
-            if len(pins) >= len(early):
-                break
-        self.early_expand_pins = pins
-        if pins:
-            print(
-                f"[Metroid Bread Player {self.player}] sphere-0 has only "
-                f"{len(early)} check(s); pinning early opener(s): {', '.join(pins)}"
-            )
-
-    def _start_kit_reaches_goal(self) -> bool:
-        """True when the starting kit alone can already reach Raven Beak."""
-        counts = StartKit.kit_counts(self.start_kit)
-        nodes = self.logic.get_reachable_nodes(
-            self.logic.inventory_from_counts(counts)
-        )
-        return _GOAL_NODE in nodes
-
-    def _kit_is_ok(self) -> bool:
-        return (
-            self._start_checks() >= _MIN_START_CHECKS
-            and self._start_sphere_expands()
-            and not self._start_kit_reaches_goal()
-        )
-
-    def _start_kit_budget(self) -> int:
-        try:
-            return max(0, min(StartKit.MAX_START_KIT, int(self.options.starting_kit_items.value)))
-        except Exception:
-            return 0
-
-    def _starting_location_key(self) -> str:
-        try:
-            return str(self.options.starting_location.current_key)
-        except Exception:
-            return "default"
-
-    def _kit_ok_with(self, kit: list) -> bool:
-        prev = list(self.start_kit)
-        self.start_kit = list(kit)
-        try:
-            return self._kit_is_ok()
-        finally:
-            self.start_kit = prev
-
-    def _assign_start_kit(self, *, base_kit: list = ()) -> None:
-        """Set recommended (uncapped) + budgeted start_kit from YAML Starting Items."""
-        budget = self._start_kit_budget()
-        self.recommended_start_kit = StartKit.build_start_kit(
-            self, base_kit=base_kit, max_kit=StartKit.MAX_START_KIT
-        )
-        if budget <= 0:
-            self.start_kit = []
-        else:
-            self.start_kit = StartKit.build_start_kit(
-                self, base_kit=base_kit, max_kit=budget
-            )
-
-    def _underbudget_message(self, start_path: str) -> str:
-        rec = list(self.recommended_start_kit or [])
-        budget = self._start_kit_budget()
-        items = ", ".join(rec) if rec else "(none)"
-        return (
-            f"starting_kit_items={budget} but start {start_path} needs "
-            f"{len(rec)} Starting Item(s) ({items}); raise Starting Items to at "
-            f"least {len(rec)} or change starting location"
-        )
-
-    def _roll_start_kit(self) -> None:
-        """Pick the starting kit, relocating if this start cannot be opened."""
-        self._assign_start_kit()
-        if self._kit_is_ok():
-            return
-
-        original = self.logic.starting_node
-        original_path = "/".join(original)
-        recommended = list(self.recommended_start_kit)
-        budget = self._start_kit_budget()
-        recommended_ok = self._kit_ok_with(recommended)
-        underbudget = (
-            recommended_ok
-            and budget < len(recommended)
-            and not self._kit_ok_with(self.start_kit)
-        )
-
-        if underbudget:
-            msg = self._underbudget_message(original_path)
-            print(f"[Metroid Bread Player {self.player}] {msg}")
-            # Report an invalid chosen start instead of moving it silently.
-            if self._starting_location_key() not in ("default", "random_save_station"):
-                raise FillError(msg)
-
-        original_kit = list(self.start_kit)
-        original_rec = list(self.recommended_start_kit)
-        candidates = list(load_starting_locations())
-        self.random.shuffle(candidates)
-        for info in candidates:
-            if info.node_id == original or not self._start_is_viable(info.node_id):
-                continue
-            self.logic.set_starting_node(info.node_id)
-            self._assign_start_kit()
-            if self._kit_is_ok():
-                print(
-                    f"[Metroid Bread Player {self.player}] starting location "
-                    f"{original_path} has too little in logic to fill from; "
-                    f"moved to {info.path}"
-                )
-                return
-            if (
-                self._kit_ok_with(self.recommended_start_kit)
-                and self._start_kit_budget() < len(self.recommended_start_kit)
-            ):
-                print(
-                    f"[Metroid Bread Player {self.player}] skipped start "
-                    f"{info.path}: {self._underbudget_message(info.path)}"
-                )
-
-        # Try Artaria Intro last; it usually works without starting items.
-        fallback = get_default()
-        if fallback.node_id != original and self._start_is_viable(fallback.node_id):
-            self.logic.set_starting_node(fallback.node_id)
-            self._assign_start_kit()
-            if self._kit_is_ok():
-                print(
-                    f"[Metroid Bread Player {self.player}] starting location "
-                    f"{original_path} cannot expand sphere 0; "
-                    f"fell back to {fallback.path}"
-                )
-                return
-
-        self.logic.set_starting_node(original)
-        self.start_kit = original_kit
-        self.recommended_start_kit = original_rec
-        if underbudget and self._starting_location_key() == "random_save_station":
-            # No other random start worked; the original still has too few checks.
-            raise FillError(self._underbudget_message(original_path))
-
-    def _has_uncleared_logic_locations(self) -> bool:
-        """True if any AP pickup/event stays out of logic with full inventory."""
-        # Import here to avoid Events and Items importing each other too early.
-        from collections import defaultdict
-
-        from .Events import event_locations
-
-        nodes = self.logic.get_reachable_nodes(
-            self.logic.inventory_from_counts(self._full_inventory_counts())
-        )
-        for name in self.active_location_names():
-            node = self.logic.pickup_nodes.get(name)
-            if node is not None and node not in nodes:
-                return True
-        # Several nodes can give the same event item.
-        by_item: dict = defaultdict(list)
-        for ev in event_locations:
-            by_item[ev.event_item].append((ev.game_region, ev.area, ev.node))
-        for locs in by_item.values():
-            if not any(loc in nodes for loc in locs):
-                return True
-        return False
-
-    def _downgrade_full_accessibility_if_needed(self) -> None:
-        if self.options.accessibility != "full":
-            return
-        if not self._has_uncleared_logic_locations():
-            return
-        self.options.accessibility.value = self.options.accessibility.option_items
-        print(
-            f"[Metroid Bread Player {self.player}] accessibility "
-            f"'full' downgraded to 'items' (some checks need tricks that "
-            f"are disabled)"
-        )
-
-    def _reset_logic_graph(self, kit: list) -> None:
-        """Rebuild a vanilla logic graph at the current start (clear rando)."""
-        node = self.logic.starting_node
-        self.logic = DreadLogic(self)
-        self.logic.set_starting_node(node)
-        self.door_assignments = {}
-        self.door_patches = []
-        self.door_shuffled_keys = []
-        self.door_fill_assist_keys = []
-        self.door_protected_keys = []
-        self.rdv_door_pairs = []
-        self.rdv_unlock_nodes = []
-        self.rdv_door_stats = {}
-        self.transport_matching = {}
-        self.elevator_patches = []
-        self.start_kit = list(kit)
-
-    def _roll_door_and_transport_rando(self) -> None:
-        """Apply one door-lock / transport shuffle onto the current vanilla graph."""
-        self.door_assignments = {}
-        self.door_patches = []
-        self.door_shuffled_keys = []
-        self.door_fill_assist_keys = []
-        self.door_protected_keys = []
-        self.rdv_door_pairs = []
-        self.rdv_unlock_nodes = []
-        self.rdv_door_stats = {}
-        self.transport_matching = {}
-        self.elevator_patches = []
-
-        if self._uses_rdv_door_algo():
-            pre = RdvDoorRando.pre_fill(
-                self.logic,
-                doors_to_change=self.options.doors_to_change.value,
-            )
-            self.rdv_door_pairs = list(pre.pairs)
-            self.rdv_unlock_nodes = list(pre.unlock_nodes)
-            self.door_assignments = dict(pre.assignments)
-            self.door_patches = DoorRando.assignments_to_door_patches(
-                self.door_assignments
-            )
-            print(
-                f"[Metroid Bread Player {self.player}] Randovania door pre-fill: "
-                f"pairs={len(self.rdv_door_pairs)} "
-                f"unlocked_nodes={len(self.rdv_unlock_nodes)} "
-                f"power_beam_patches={len(self.door_patches)}"
-            )
-        elif self.options.door_lock_rando.value == 1:
-            active = set(self.active_location_names())
-            result = DoorRandoAssigner.pre_fill_roll(
-                self.logic,
-                self.random,
-                doors_to_change=self.options.doors_to_change.value,
-                change_doors_to=self.options.change_doors_to.value,
-                start_counts=StartKit.kit_counts(self.start_kit),
-                active=active,
-            )
-            self.door_assignments = dict(result.assignments)
-            self.door_shuffled_keys = list(result.reroute_keys)
-            self.door_fill_assist_keys = list(result.fill_assist_keys)
-            self.door_protected_keys = list(result.protected_keys)
-            DoorRando.apply_assignments(self.logic.parser, self.door_assignments)
-            self.door_patches = DoorRando.assignments_to_door_patches(
-                self.door_assignments
-            )
-            print(
-                f"[Metroid Bread Player {self.player}] door pre-fill: "
-                f"assist={len(self.door_fill_assist_keys)} "
-                f"reroute={len(self.door_shuffled_keys)} "
-                f"protected={len(self.door_protected_keys)}"
-            )
-
-        if self.options.transport_rando.value == 1:
-            matching, transports = TransportRando.roll_connected_matching(
-                self.logic, self.random, mode="randomized"
-            )
-            self.transport_matching = matching
-            if matching:
-                TransportRando.apply_matching(self.logic.parser, transports, matching)
-                self.elevator_patches = TransportRando.matching_to_elevators(
-                    matching, transports
-                )
 
     def _uses_rdv_door_algo(self) -> bool:
         """True when door locks should use Randovania's Individual Doors placer."""
@@ -643,351 +162,16 @@ class MetroidBreadWorld(World):
         except Exception:
             return bool(getattr(opt, "value", False))
 
-    def _reapply_door_and_transport(self, vanilla_kit: list) -> None:
-        """Reset to vanilla logic, then re-apply stored transport + door assignments."""
-        matching = dict(self.transport_matching or {})
-        doors = dict(self.door_assignments or {})
-        shuffled = list(self.door_shuffled_keys or [])
-        assist = list(self.door_fill_assist_keys or [])
-        protected = list(self.door_protected_keys or [])
-        rdv_pairs = list(self.rdv_door_pairs or [])
-        rdv_unlock = list(self.rdv_unlock_nodes or [])
-        rdv_stats = dict(self.rdv_door_stats or {})
-        self._reset_logic_graph(vanilla_kit)
-        self.transport_matching = matching
-        self.door_assignments = doors
-        self.door_shuffled_keys = shuffled
-        self.door_fill_assist_keys = assist
-        self.door_protected_keys = protected
-        self.rdv_door_pairs = rdv_pairs
-        self.rdv_unlock_nodes = rdv_unlock
-        self.rdv_door_stats = rdv_stats
-        if matching:
-            transports = TransportRando.collect_transports(self.logic.parser)
-            TransportRando.apply_matching(self.logic.parser, transports, matching)
-            self.elevator_patches = TransportRando.matching_to_elevators(
-                matching, transports
-            )
-        else:
-            self.elevator_patches = []
-        if self._uses_rdv_door_algo() and (rdv_unlock or doors):
-            RdvDoorRando.reapply_unlocked(self.logic, rdv_unlock, doors)
-            self.door_patches = DoorRando.assignments_to_door_patches(doors)
-        elif doors:
-            DoorRando.apply_assignments(self.logic.parser, doors)
-            self.door_patches = DoorRando.assignments_to_door_patches(doors)
-            self.logic.rebuild_graph()
-        else:
-            self.door_patches = []
-            self.logic.rebuild_graph()
-        self._assign_start_kit(base_kit=vanilla_kit)
 
-    def _graph_state_acceptable(self) -> Optional[FillError]:
-        """None when start kit + preflight are OK; otherwise the failure reason."""
-        if self._uses_rdv_door_algo():
-            # Use Power Beam doors while placing items.
-            # Fix starting items that already allow reaching Raven Beak.
-            try:
-                victory_clearance.assert_graph_preflight(self)
-            except FillError as exc:
-                return exc
-            if self._start_checks() < _MIN_START_CHECKS or not self._start_sphere_expands():
-                return FillError(
-                    "start sphere does not expand under Randovania door pre-fill"
-                )
-            return None
-        if self._start_checks() < _MIN_START_CHECKS or self._start_kit_reaches_goal():
-            return FillError(
-                "start kit too weak or already reaches Raven Beak "
-                "under rolled doors/transports"
-            )
-        if not self._start_sphere_expands():
-            return FillError(
-                "start sphere 0 does not expand after placing early progression "
-                "under rolled doors/transports"
-            )
-        try:
-            victory_clearance.assert_graph_preflight(self)
-        except FillError as exc:
-            return exc
-        return None
+    def _full_inventory_counts(self):
+        counts = self._planned_item_counts()
+        if self.options.start_with_pulse_radar:
+            counts["Pulse Radar"] = 1
 
-    def _try_graph_rerolls(self, vanilla_kit: list) -> tuple:
-        """Full door/transport re-rolls. Returns (accepted, last_error)."""
-        last_preflight: Optional[FillError] = None
-        for attempt in range(_GRAPH_REROLL_ATTEMPTS):
-            if attempt > 0:
-                self._reset_logic_graph(vanilla_kit)
-            self._roll_door_and_transport_rando()
-            if not (self.door_assignments or self.transport_matching):
-                return False, last_preflight
-            self.logic.rebuild_graph()
-            self._assign_start_kit(base_kit=vanilla_kit)
-            err = self._graph_state_acceptable()
-            if err is None:
-                if attempt > 0:
-                    print(
-                        f"[Metroid Bread Player {self.player}] "
-                        f"accepted door/transport graph on re-roll "
-                        f"{attempt + 1}/{_GRAPH_REROLL_ATTEMPTS}"
-                    )
-                return True, None
-            last_preflight = err
-        return False, last_preflight
-
-    def _try_door_soften_passes(self, vanilla_kit: list) -> bool:
-        """Density-biased door softening after re-rolls failed."""
-        if not self.door_assignments:
-            return False
-
-        active = set(self.active_location_names())
-        pickup_nodes = {
-            name: node
-            for name, node in self.logic.pickup_nodes.items()
-            if name in active
-        }
-        protected = DoorRando.start_frontier_keys(
-            self.logic, self.logic.inventory_from_counts(StartKit.kit_counts(vanilla_kit))
-        )
-        # Keep doors used for item placement and doors near the start unchanged.
-        protected |= set(self.door_protected_keys or [])
-        protected |= set(self.door_fill_assist_keys or [])
-
-        for pass_i in range(_DOOR_SOFTEN_PASSES):
-            # Check which doors the starting items can open.
-            kit_counts = StartKit.kit_counts(self.start_kit or vanilla_kit)
-            scored = DoorRando.score_doors_by_new_checks(
-                self.logic,
-                self.door_assignments,
-                pickup_nodes=pickup_nodes,
-                active_names=active,
-                inventory_counts=kit_counts,
-                goal_node=_GOAL_NODE,
-                protected=protected,
-            )
-            # Try a fuller inventory if the starting items give every door the same score.
-            if not scored or all(score <= 0 for score, _key in scored):
-                scored = DoorRando.score_doors_by_new_checks(
-                    self.logic,
-                    self.door_assignments,
-                    pickup_nodes=pickup_nodes,
-                    active_names=active,
-                    inventory_counts=self._full_inventory_counts(),
-                    goal_node=_GOAL_NODE,
-                    protected=protected,
-                )
-            keys = DoorRando.pick_doors_to_soften(
-                scored,
-                top_k=_DOOR_SOFTEN_TOP_K,
-                assignments=self.door_assignments,
-            )
-            if not keys:
-                return False
-            changed = DoorRando.soften_assignments(self.door_assignments, keys)
-            if not changed:
-                return False
-            self._reapply_door_and_transport(vanilla_kit)
-            err = self._graph_state_acceptable()
-            print(
-                f"[Metroid Bread Player {self.player}] door soften pass "
-                f"{pass_i + 1}/{_DOOR_SOFTEN_PASSES}: opened {len(changed)} "
-                f"door(s) toward denser checks "
-                f"(assist={len(self.door_fill_assist_keys or [])} "
-                f"reroute={len(self.door_shuffled_keys or [])} still tracked)"
-                f"{'' if err is None else f' (still failing: {err})'}"
-            )
-            if err is None:
-                return True
-        return False
-
-    def attempt_fill_with_door_repair(self, distribute_fn) -> None:
-        """Run assumed fill; on FillError, soften density doors and retry fill."""
-        last_exc: Optional[BaseException] = None
-        vanilla_kit = list(self.start_kit)
-        for attempt in range(1 + _DOOR_SOFTEN_PASSES):
-            try:
-                distribute_fn()
-                self.post_fill()
-                return
-            except FillError as exc:
-                last_exc = exc
-                if not self.door_assignments or attempt >= _DOOR_SOFTEN_PASSES:
-                    break
-                active = set(self.active_location_names())
-                protected = DoorRando.start_frontier_keys(
-                    self.logic,
-                    self.logic.inventory_from_counts(
-                        StartKit.kit_counts(vanilla_kit)
-                    ),
-                )
-                protected |= set(self.door_protected_keys or [])
-                protected |= set(self.door_fill_assist_keys or [])
-                scored = DoorRando.score_doors_by_new_checks(
-                    self.logic,
-                    self.door_assignments,
-                    pickup_nodes={
-                        n: node for n, node in self.logic.pickup_nodes.items()
-                        if n in active
-                    },
-                    active_names=active,
-                    inventory_counts=self._full_inventory_counts(),
-                    goal_node=_GOAL_NODE,
-                    protected=protected,
-                )
-                keys = DoorRando.pick_doors_to_soften(
-                    scored,
-                    top_k=_DOOR_SOFTEN_TOP_K,
-                    assignments=self.door_assignments,
-                )
-                if not DoorRando.soften_assignments(self.door_assignments, keys):
-                    break
-                # Door changes still update the logic and patch after regions are built.
-                DoorRando.apply_assignments(self.logic.parser, self.door_assignments)
-                self.door_patches = DoorRando.assignments_to_door_patches(
-                    self.door_assignments
-                )
-                self.logic.rebuild_graph()
-                if self.patch_extras is not None:
-                    self.patch_extras["door_patches"] = self.door_patches
-                print(
-                    f"[Metroid Bread Player {self.player}] fill failed "
-                    f"({exc}); softened {len(keys)} door(s) for retry "
-                    f"{attempt + 1}/{_DOOR_SOFTEN_PASSES}"
-                )
-        if last_exc is not None:
-            raise last_exc
-
-    def _revert_randomizers(self, vanilla_kit: list) -> None:
-        """Drop door / transport rando and go back to the vanilla graph."""
-        self._reset_logic_graph(vanilla_kit)
-        print(
-            f"[Metroid Bread Player {self.player}] door / transport rando left "
-            f"{'/'.join(self.logic.starting_node)} with too little in logic; "
-            f"reverted to vanilla"
-        )
-
-    def _compute_forced_boss_locations(self) -> None:
-        """When boss/EMMI pickups are excluded, still keep enough preferred DNA"""
-        self.forced_boss_locations = set()
-        if self.options.include_boss_pickups:
-            return
-        needed = int(self.options.required_dna.value)
-        mode = int(self.options.dna_placement.value)
-        if needed <= 0 or mode == 2:
-            return
-        substrs = _EMMI_DNA_SUBSTR if mode == 0 else _BOSS_DNA_SUBSTR
-        sinks = [n for n in location_table if any(s in n for s in substrs)]
-        self.random.shuffle(sinks)
-        # Keep enough reward checks for the required items, plus a few spare.
-        keep = min(len(sinks), max(needed + 2, needed))
-        self.forced_boss_locations = set(sinks[:keep])
-        if self.forced_boss_locations:
-            print(
-                f"[Metroid Bread Player {self.player}] keeping "
-                f"{len(self.forced_boss_locations)} boss/EMMI check(s) as DNA "
-                f"sinks (include_boss_pickups is off)"
-            )
-
-    def _max_obtainable_energy(self) -> int:
-        """Peak HP from energy_per_tank × tanks/parts in the YAML pool."""
-        ept = max(1, int(self.options.energy_per_tank.value))
-        tanks = int(self.options.energy_tanks.value)
-        parts = int(self.options.energy_parts.value)
-        return int((ept - 1) + tanks * ept + parts * (ept / 4.0))
-
-    def _ensure_combat_energy_viable(self) -> None:
-        """Combat tricks disabled → fights use raw Damage/energy gates."""
-        if int(self.options.combat_tricks.value) > 0:
-            return
-        need = _COMBAT_OFF_MIN_ENERGY
-        ept = max(1, int(self.options.energy_per_tank.value))
-        if ept - 1 >= need:
-            return
-        new_ept = min(1000, need + 1)
-        if new_ept > ept:
-            self.options.energy_per_tank.value = new_ept
-            print(
-                f"[Metroid Bread Player {self.player}] combat tricks disabled: "
-                f"raised energy_per_tank {ept} -> {new_ept} so base HP can clear "
-                f"Gold Chozo / Raven Beak (need >={need})"
-            )
-        if int(self.options.energy_per_tank.value) - 1 < need:
-            self.options.combat_tricks.value = 1
-            print(
-                f"[Metroid Bread Player {self.player}] combat tricks set to "
-                f"beginner - energy_per_tank cannot provide >={need} base HP"
-            )
-
-    def _full_inventory_counts(self) -> dict:
-        """Every real item at quantities past progressive / DNA thresholds."""
-        counts = {
-            name: 12 for name, data in item_table.items() if data.id is not None
-        }
-        counts["Energy Tank"] = int(self.options.energy_tanks.value)
-        counts["Energy Part"] = int(self.options.energy_parts.value)
-        dna = int(self.options.required_dna.value)
-        if dna > 0:
-            counts["Metroid DNA"] = max(dna, counts.get("Metroid DNA", 0))
+        for name, amount in self.options.start_inventory.value.items():
+            counts[name] = counts.get(name, 0) + amount
         return counts
 
-    def start_coverage(self, node) -> float:
-        """Fraction of active checks in logic from `node` with everything collected."""
-        previous = self.logic.starting_node
-        try:
-            self.logic.set_starting_node(node)
-            nodes = self.logic.get_reachable_nodes(
-                self.logic.inventory_from_counts(self._full_inventory_counts())
-            )
-        finally:
-            self.logic.set_starting_node(previous)
-        if _GOAL_NODE not in nodes:
-            return 0.0
-        active = set(self.active_location_names())
-        if not active:
-            return 0.0
-        in_logic = sum(
-            1 for name, pickup in self.logic.pickup_nodes.items()
-            if pickup in nodes and name in active
-        )
-        return in_logic / len(active)
-
-    def _start_is_viable(self, node) -> bool:
-        return self.start_coverage(node) >= _MIN_START_COVERAGE
-
-    def _resolve_starting_location(self) -> None:
-        """Apply YAML starting_location: default | random_save_station | specific."""
-        key = self.options.starting_location.current_key
-        starts = load_starting_locations()
-
-        if key == "random_save_station":
-            if not starts:
-                start_nodes = self.logic.parser.get_starting_nodes()
-                if start_nodes:
-                    self.logic.set_starting_node(self.random.choice(start_nodes))
-                return
-            shuffled = list(starts)
-            self.random.shuffle(shuffled)
-            info = next((s for s in shuffled if self._start_is_viable(s.node_id)), shuffled[0])
-        elif key == "default":
-            info = get_default()
-        else:
-            info = get_by_option_key(key)
-            if info is None:
-                raise Exception(
-                    f"Unknown Metroid Bread starting_location option: {key!r}"
-                )
-
-        if not self._start_is_viable(info.node_id):
-            fallback = next(
-                (s for s in starts if self._start_is_viable(s.node_id)), None
-            ) or get_default()
-            print(
-                f"[Metroid Bread Player {self.player}] starting location "
-                f"{info.path} cannot reach Raven Beak; falling back to {fallback.path}"
-            )
-            info = fallback
-
-        self.logic.set_starting_node(info.node_id)
 
     def create_regions(self):
         if not hasattr(self, "logic"):
@@ -996,83 +180,13 @@ class MetroidBreadWorld(World):
 
     def create_items(self):
         itempool = []
-        items_to_create = {}
-
-        if self.options.progressive_beams:
-            items_to_create["Progressive Beam"] = 3
-        else:
-            items_to_create["Wide Beam"] = 1
-            items_to_create["Plasma Beam"] = 1
-            items_to_create["Wave Beam"] = 1
-
-        if self.options.progressive_charge:
-            items_to_create["Progressive Charge Beam"] = 2
-        else:
-            items_to_create["Charge Beam"] = 1
-            items_to_create["Diffusion Beam"] = 1
-
-        if self.options.progressive_missiles:
-            items_to_create["Progressive Missiles"] = 2
-        else:
-            items_to_create["Super Missile"] = 1
-            items_to_create["Ice Missile"] = 1
-        items_to_create["Storm Missile"] = 1
-
-        if self.options.progressive_bombs:
-            items_to_create["Progressive Bombs"] = 2
-        else:
-            items_to_create["Bomb"] = 1
-            items_to_create["Cross Bomb"] = 1
-
-        if self.options.progressive_suit:
-            items_to_create["Progressive Suit"] = 2
-        else:
-            items_to_create["Varia Suit"] = 1
-            items_to_create["Gravity Suit"] = 1
-
-        if self.options.progressive_spin:
-            items_to_create["Progressive Spin"] = 2
-        else:
-            items_to_create["Spin Boost"] = 1
-            items_to_create["Space Jump"] = 1
-
-        major_items = [
-            "Grapple Beam", "Phantom Cloak",
-            "Morph Ball", "Power Bomb", "Spider Magnet",
-            "Speed Booster", "Screw Attack",
-        ]
+        items_to_create = self._planned_item_counts()
+        from .logic.flash_shift import plan_from_options
+        fs_plan = plan_from_options(self.options)
         if self.options.start_with_pulse_radar:
             self.multiworld.push_precollected(self.create_item("Pulse Radar"))
-        else:
-            major_items.append("Pulse Radar")
-        for item_name in major_items:
-            if item_name not in items_to_create:
-                items_to_create[item_name] = 1
 
-        from worlds.metroid_bread.logic.flash_shift import plan_from_options
 
-        fs_plan = plan_from_options(self.options)
-        if fs_plan["main_count"] > 0:
-            items_to_create["Flash Shift"] = int(fs_plan["main_count"])
-        # Always add all upgrades when vanilla placement is off.
-        fs_upgrade_planned = int(fs_plan["upgrade_count"] or 0)
-        if fs_upgrade_planned > 0:
-            items_to_create["Flash Shift Upgrade"] = fs_upgrade_planned
-        sb_up = int(self.options.speed_booster_upgrade_count.value)
-        if sb_up > 0:
-            items_to_create["Speed Booster Upgrade"] = sb_up
-
-        items_to_create["Energy Tank"] = self.options.energy_tanks.value
-        items_to_create["Energy Part"] = self.options.energy_parts.value
-        items_to_create["Missile Tank"] = self.options.missile_tanks.value
-        items_to_create["Missile+ Tank"] = self.options.missile_plus_tanks.value
-        items_to_create["Power Bomb Tank"] = self.options.power_bomb_tanks.value
-
-        required_dna = int(self.options.required_dna.value)
-        if required_dna > 0:
-            items_to_create["Metroid DNA"] = required_dna
-
-        # Give starting items directly instead of placing them in the world.
         granted = []
         for pool_item in self.start_kit:
             if items_to_create.get(pool_item, 0) <= 0:
@@ -1085,23 +199,13 @@ class MetroidBreadWorld(World):
             granted, options=self.options
         )
 
-        # Replace one Missile Tank per extra Flash Shift Upgrade.
         fs_upgrades_in_pool = int(items_to_create.get("Flash Shift Upgrade", 0) or 0)
-        if fs_upgrades_in_pool > 0:
-            mt = int(items_to_create.get("Missile Tank", 0) or 0)
-            items_to_create["Missile Tank"] = max(0, mt - fs_upgrades_in_pool)
 
         for item_name, count in items_to_create.items():
             for _ in range(count):
                 itempool.append(self.create_item(item_name))
 
-        # Without combat tricks, tanks and parts must cover boss damage requirements.
-        if int(self.options.combat_tricks.value) == 0:
-            for item in itempool:
-                if item.name in ("Energy Tank", "Energy Part"):
-                    item.classification = ItemClassification.progression
 
-        # Without the main item, the first Flash Shift Upgrade unlocks the ability.
         if (
             not fs_plan["vanilla"]
             and not fs_plan["require_main"]
@@ -1115,22 +219,14 @@ class MetroidBreadWorld(World):
         if self.options.early_morph_ball and items_to_create.get("Morph Ball", 0) > 0:
             self.multiworld.local_early_items[self.player]["Morph Ball"] = 1
 
-        # Place items that open the small starting area early.
-        for name in getattr(self, "early_expand_pins", []) or []:
-            if items_to_create.get(name, 0) > 0:
-                self.multiworld.local_early_items[self.player][name] = max(
-                    self.multiworld.local_early_items[self.player].get(name, 0),
-                    1,
-                )
 
-        # Adjust filler when boss and EMMI checks are removed.
         active_locations = self.active_location_names()
         total_locations = len(active_locations)
         items_created = len(itempool)
 
         if items_created < total_locations:
             for _ in range(total_locations - items_created):
-                itempool.append(self.create_item("Missile Tank"))
+                itempool.append(self.create_filler())
         elif items_created > total_locations:
             extras = items_created - total_locations
             trim_order = ("Missile Tank", "Power Bomb Tank")
@@ -1152,7 +248,7 @@ class MetroidBreadWorld(World):
                     f"Too many items created: {len(itempool)} items for {total_locations} locations"
                 )
 
-        # Check that every upgrade outside the starting kit is still in the pool.
+
         upgrades_kept = sum(1 for i in itempool if i.name == "Flash Shift Upgrade")
         if upgrades_kept != fs_upgrades_in_pool:
             raise Exception(
@@ -1160,7 +256,7 @@ class MetroidBreadWorld(World):
                 f"{fs_upgrades_in_pool}, kept {upgrades_kept}"
             )
 
-        # Count placed and starting items for the Hub tracker.
+
         tracker_pool: Dict[str, int] = {}
         for item in itempool:
             tracker_pool[item.name] = tracker_pool.get(item.name, 0) + 1
@@ -1174,271 +270,36 @@ class MetroidBreadWorld(World):
 
         self.multiworld.itempool += itempool
 
-    def active_location_names(self) -> List[str]:
-        names = list(location_table.keys())
+    def active_location_names(self):
+        names = list(location_table)
         if not self.options.include_boss_pickups:
-            forced = getattr(self, "forced_boss_locations", set()) or set()
-            names = [
-                n for n in names
-                if n in forced or not any(s in n for s in _BOSS_EMMI_LOCATION_SUBSTR)
-            ]
-        # For 100%, include only checks reachable with a full inventory.
-        if int(self.options.game_goal.value) == 1 and getattr(self, "logic", None):
-            reachable = self.logic.get_reachable_nodes(
-                self.logic.inventory_from_counts(self._full_inventory_counts())
-            )
-            names = [
-                n for n in names
-                if self.logic.pickup_nodes.get(n) in reachable
-            ]
-        return names
+            from .logic.pickup_metadata import pickup_kind
+            names = [name for name in names if pickup_kind(self.logic, name) is None]
+        excluded = getattr(self, "dropped_locations", set())
+        return [name for name in names if name not in excluded]
 
     def create_item(self, name: str) -> MetroidBreadItem:
         item_data = item_table[name]
+        classification = item_data.classification
+
+        if name in ("Energy Tank", "Energy Part", "Missile Tank", "Missile+ Tank", "Power Bomb Tank", "Flash Shift Upgrade"):
+            classification = ItemClassification.progression_skip_balancing
         if item_data.id is None:
-            return MetroidBreadItem(name, item_data.classification, None, self.player)
-        return MetroidBreadItem(name, item_data.classification, item_data.id, self.player)
+            return MetroidBreadItem(name, classification, None, self.player)
+        return MetroidBreadItem(name, classification, item_data.id, self.player)
 
     def set_rules(self):
         set_rules(self.multiworld, self.player, self.options)
-        # Remove disabled boss checks and checks that cannot count toward 100%.
-        active = set(self.active_location_names())
-        for name in list(location_table.keys()):
-            if name in active:
-                continue
-            try:
-                loc = self.multiworld.get_location(name, self.player)
-            except KeyError:
-                continue
-            if loc.parent_region:
-                loc.parent_region.locations.remove(loc)
 
-    def pre_fill(self) -> None:
-        self._pre_place_dna()
-        victory_clearance.assert_location_capacity(self)
+    def pre_fill(self):
+        from .logic.generation import place_dna
+        place_dna(self)
 
-    def _publish_door_extras(self) -> None:
-        if self.patch_extras is None:
-            return
-        self.patch_extras["door_patches"] = self.door_patches
-        self.patch_extras["door_assignments"] = [
-            {"scenario": scenario, "actor": actor, "weakness": weakness}
-            for (scenario, actor), weakness in sorted(
-                (self.door_assignments or {}).items()
-            )
-        ]
-        self.patch_extras["randovania_door_rando"] = self._uses_rdv_door_algo()
 
-    def _post_fill_rdv_doors(self) -> None:
-        """Randovania Individual Doors lock step. Bread's placer does not run."""
-        assignments = dict(self.door_assignments or {})
-        stats = RdvDoorRando.post_fill_locks(
-            self,
-            list(self.rdv_door_pairs or []),
-            self.random,
-            doors_to_change=self.options.doors_to_change.value,
-            change_doors_to=self.options.change_doors_to.value,
-            assignments=assignments,
-        )
-        self.door_assignments = assignments
-        self.door_patches = DoorRando.assignments_to_door_patches(assignments)
-        self.rdv_door_stats = stats
-        from collections import Counter
+    def post_fill(self):
+        from .logic.generation import post_fill
+        post_fill(self)
 
-        type_counts = Counter(
-            entry.get("door_type") for entry in self.door_patches
-        )
-        non_power = sum(
-            count for door_type, count in type_counts.items() if door_type != "power_beam"
-        )
-        print(
-            f"[Metroid Bread Player {self.player}] Randovania door post-fill: "
-            f"pairs={stats.get('pairs', 0)} kept={stats.get('kept', 0)} "
-            f"patches={len(self.door_patches)} non_power={non_power} "
-            f"unreachable={stats.get('unreachable', 0)} "
-            f"actor_conflicts_fixed={stats.get('actor_conflicts_fixed', 0)} "
-            f"open_solved={stats.get('solved_open')} "
-            f"in {stats.get('seconds', 0):.1f}s"
-        )
-        self._publish_door_extras()
-
-    def post_fill(self) -> None:
-        """Assign reach-gated door locks (Individual Doors), then clearance check."""
-        if self._uses_rdv_door_algo():
-            self._post_fill_rdv_doors()
-        elif self.options.door_lock_rando.value == 1 and (
-            self.door_shuffled_keys or self.door_fill_assist_keys
-        ):
-            self.door_assignments = DoorRandoAssigner.post_fill_assign(
-                self,
-                self.door_shuffled_keys,
-                self.random,
-                change_doors_to=self.options.change_doors_to.value,
-                fill_assist_keys=self.door_fill_assist_keys,
-            )
-            DoorRando.apply_assignments(self.logic.parser, self.door_assignments)
-            self.door_patches = DoorRando.assignments_to_door_patches(
-                self.door_assignments
-            )
-            self.logic.rebuild_graph()
-            openish = sum(
-                1
-                for w in (self.door_assignments or {}).values()
-                if w in ("Power Beam Door", "Access Open")
-            )
-            print(
-                f"[Metroid Bread Player {self.player}] door post-fill: "
-                f"{len(self.door_shuffled_keys or [])} reroute lock(s), "
-                f"{len(self.door_fill_assist_keys or [])} assist unlock(s), "
-                f"{openish} still Power Beam/Open among assigned"
-            )
-            if self.patch_extras is not None:
-                self._publish_door_extras()
-                self.patch_extras["door_fill_assist"] = [
-                    {"scenario": s, "actor": a}
-                    for (s, a) in (self.door_fill_assist_keys or [])
-                ]
-                self.patch_extras["door_reroute"] = [
-                    {"scenario": s, "actor": a}
-                    for (s, a) in (self.door_shuffled_keys or [])
-                ]
-        victory_clearance.assert_victory_implies_full_clearance(self)
-
-    def _dna_placement_substrs(self) -> tuple:
-        mode = int(self.options.dna_placement.value)
-        if mode == 0:
-            return _EMMI_DNA_SUBSTR
-        if mode == 1:
-            return _BOSS_DNA_SUBSTR
-        return ()
-
-    def _dna_frontier_names(self) -> set:
-        """Start-kit sphere plus a one-step opener expansion."""
-        counts = StartKit.kit_counts(self.start_kit)
-        frontier = set(self.logic.reachable_pickup_names(counts))
-        sim = dict(counts)
-        openers = (
-            "Morph Ball",
-            "Bomb",
-            "Charge Beam",
-            "Spider Magnet",
-            "Grapple Beam",
-            "Speed Booster",
-            "Phantom Cloak",
-            "Wide Beam",
-            "Power Bomb",
-            "Varia Suit",
-            "Flash Shift",
-            "Screw Attack",
-            "Space Jump",
-            "Spin Boost",
-            "Wave Beam",
-            "Plasma Beam",
-            "Ice Missile",
-            "Storm Missile",
-        )
-        for name in openers:
-            grant = name
-            if name in ("Wide Beam", "Plasma Beam", "Wave Beam") and self.options.progressive_beams:
-                grant = "Progressive Beam"
-            elif name in ("Charge Beam", "Diffusion Beam") and self.options.progressive_charge:
-                grant = "Progressive Charge Beam"
-            elif name in ("Bomb", "Cross Bomb") and self.options.progressive_bombs:
-                grant = "Progressive Bombs"
-            elif name in ("Varia Suit", "Gravity Suit") and self.options.progressive_suit:
-                grant = "Progressive Suit"
-            elif name in ("Spin Boost", "Space Jump") and self.options.progressive_spin:
-                grant = "Progressive Spin"
-            if sim.get(grant, 0) > 0:
-                continue
-            sim[grant] = sim.get(grant, 0) + 1
-        frontier.update(self.logic.reachable_pickup_names(sim))
-        return frontier
-
-    def _dna_stale_intro_names(self, names: set) -> set:
-        """Wrong-region vanilla intros: late vs start kit, but awful DNA sinks."""
-        start_region = self.logic.starting_node[0]
-        stale = set()
-        for name in names:
-            if start_region != "Artaria" and any(s in name for s in _STALE_INTRO_DNA_SUBSTR):
-                stale.add(name)
-                continue
-            # Remove tutorial pickups outside the starting region.
-            if "Tutorial" in name and not name.startswith(f"{start_region} -"):
-                stale.add(name)
-        return stale
-
-    def _dna_candidate_locations(self) -> List[str]:
-        """Ordered DNA targets: eventually-reachable preferred sinks first, then"""
-        mode = int(self.options.dna_placement.value)
-        active = set(self.active_location_names())
-        full = set(self.logic.reachable_pickup_names(self._full_inventory_counts()))
-        usable = [n for n in location_table if n in active and n in full]
-        if mode == 2:
-            return usable
-
-        substrs = self._dna_placement_substrs()
-        preferred = [n for n in usable if any(s in n for s in substrs)]
-        # Use boss and EMMI rewards before Central Unit Access for DNA.
-        arenas = [n for n in preferred if any(s in n for s in _ARENA_DNA_SUBSTR)]
-        cu_access = [n for n in preferred if n not in arenas]
-        preferred = arenas + cu_access
-        seen = set(preferred)
-        # Try preferred checks first, then other checks that can become reachable.
-        return preferred + [n for n in usable if n not in seen]
-
-    def _pre_place_dna(self) -> None:
-        n = int(self.options.required_dna.value)
-        if n <= 0 or int(self.options.dna_placement.value) == 2:
-            return
-        candidates = self._dna_candidate_locations()
-        if len(candidates) < n:
-            return
-
-        substrs = self._dna_placement_substrs()
-        preferred = {name for name in candidates if any(s in name for s in substrs)}
-        frontier = self._dna_frontier_names()
-        stale = self._dna_stale_intro_names(set(candidates))
-
-        def _tier(name: str) -> int:
-            # Lower scores make better places for DNA.
-            is_pref = name in preferred
-            is_arena = any(s in name for s in _ARENA_DNA_SUBSTR)
-            in_frontier = name in frontier
-            is_stale = name in stale
-            if is_stale and not is_pref:
-                return 5
-            if in_frontier and not is_pref:
-                return 4
-            if in_frontier and is_pref:
-                return 3
-            if is_pref and is_arena:
-                return 0
-            if is_pref:
-                return 1
-            return 2
-
-        buckets: dict[int, list] = {i: [] for i in range(6)}
-        for name in candidates:
-            buckets[_tier(name)].append(name)
-        ordered: List[str] = []
-        for i in range(6):
-            bucket = buckets[i]
-            self.random.shuffle(bucket)
-            ordered.extend(bucket)
-        candidates = ordered
-
-        dna_items = [
-            item for item in self.multiworld.itempool
-            if item.player == self.player and item.name == "Metroid DNA"
-        ]
-        if len(dna_items) < n:
-            return
-        for i in range(n):
-            loc = self.multiworld.get_location(candidates[i], self.player)
-            item = dna_items[i]
-            loc.place_locked_item(item)
-            self.multiworld.itempool.remove(item)
 
     def generate_basic(self):
         kit = ", ".join(StartKit.logical_names(self.start_kit)) or "none"
@@ -1467,7 +328,7 @@ class MetroidBreadWorld(World):
                 dna_locs.append(loc.name)
         if extras.get("hint_all_dna") and dna_locs:
             extras["dna_locations"] = dna_locs
-        # Use the same trick and ammo settings in generation and the tracker.
+
         logic_options = collect_logic_options_from_options(self.options)
         extras["logic_options"] = dict(logic_options)
         tracker_pool = extras.get("tracker_item_pool")
@@ -1490,7 +351,7 @@ class MetroidBreadWorld(World):
             "randovania_door_rando": int(self._uses_rdv_door_algo()),
             "transport_rando": int(self.options.transport_rando.value),
             "logic_options": dict(logic_options),
-            # Save the exact item pool so the Hub can filter map icons.
+
             "tracker_item_pool": dict(tracker_pool),
             "placements": placements,
             "patch_extras": extras,
@@ -1499,13 +360,23 @@ class MetroidBreadWorld(World):
 
     def generate_output(self, output_directory: str) -> None:
         """Write slot JSON beside the seed so the patcher does not read a spoiler."""
-        # Keep the filename format WebHost uses to read the seed and player.
+
+        from .logic.generation import post_fill
+        post_fill(self)
+
         filename = self.multiworld.get_out_file_name_base(self.player)
         path = Path(output_directory) / f"{filename}_slot.json"
         path.write_text(
             json.dumps(self.fill_slot_data(), ensure_ascii=False),
             encoding="utf-8",
         )
+        (Path(output_directory) / f"{filename}_progression.json").write_text(
+            json.dumps(self.generation_validation, indent=2), encoding="utf-8")
 
-    def get_filler_item_name(self) -> str:
+    def get_filler_item_name(self):
         return "Missile Tank"
+
+    def create_filler(self):
+        item = self.create_item(self.get_filler_item_name())
+        item.classification = ItemClassification.filler
+        return item

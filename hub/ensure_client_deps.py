@@ -16,7 +16,7 @@ dread_paths.ensure_import_paths()
 
 from worlds.metroid_bread.shared.win_subprocess import run_hidden
 
-# Map import names to pip packages when the requirements file is missing.
+
 CLIENT_IMPORTS: Tuple[Tuple[str, str], ...] = (
     ("websockets", "websockets>=13.0.1,<14"),
     ("colorama", "colorama>=0.4.6"),
@@ -27,7 +27,7 @@ CLIENT_IMPORTS: Tuple[Tuple[str, str], ...] = (
     ("jellyfish", "jellyfish>=1.2.1"),
     ("typing_extensions", "typing_extensions>=4.15.0"),
     ("schema", "schema>=0.7.8"),
-    # Missing pkg_resources can leave ModuleUpdate waiting for console input.
+
     ("pkg_resources", "setuptools>=75,<81"),
     ("open_dread_rando", "open-dread-rando>=2.19"),
 )
@@ -37,7 +37,7 @@ EXIT_PYTHON_MISSING = 2
 EXIT_PIP_FAILED = 3
 
 VENV_DIRNAME = "_metroid_bread_venv"
-# Use a short Windows environment path to avoid path-length limits.
+
 WIN_VENV_REL = Path("MetroidBread") / "venv"
 
 VERSION_OK_CODE = (
@@ -46,7 +46,7 @@ VERSION_OK_CODE = (
 )
 VERSION_PRINT_CODE = "import sys; print('%d.%d.%d' % sys.version_info[:3])"
 
-# Include the minimum Python version, but exclude the maximum.
+
 CLIENT_PYTHON_MIN = (3, 11, 9)
 CLIENT_PYTHON_MAX_EXCLUSIVE = (3, 14)
 
@@ -180,7 +180,7 @@ def _is_venv_python_cmd(python_cmd: Sequence[str], world: Optional[Path] = None)
 
 
 def _base_python_candidates() -> List[List[str]]:
-    # Prefer Python 3.12 on Windows over Store Python 3.11.
+
     if sys.platform == "win32":
         return [
             ["py", "-3.12"],
@@ -240,7 +240,7 @@ def _managed_python_cmd() -> Optional[List[str]]:
         cmd = managed_python_cmd()
         if cmd and _probe(cmd, VERSION_OK_CODE):
             return list(cmd)
-        # Accept an existing managed Python even if its version check is slow.
+
         if cmd and Path(cmd[0]).is_file():
             return list(cmd)
     except Exception:
@@ -266,7 +266,7 @@ def find_base_python(*, allow_store: bool = False) -> Optional[List[str]]:
     for cmd in _base_python_candidates():
         if _usable(cmd, VERSION_OK_CODE):
             return cmd
-    # Try Store Python last; creating its environment may fail.
+
     if not allow_store and sys.platform == "win32":
         return find_base_python(allow_store=True)
     return None
@@ -303,7 +303,7 @@ def ensure_local_venv(
         _log(f"Using venv Python: {vpy}")
         return [str(vpy)], ""
 
-    # Store Python redirects the Scripts folder and may break environment creation.
+
     if sys.platform == "win32" and _is_microsoft_store_python(base_cmd):
         alt = find_base_python(allow_store=False)
         if alt and not _is_microsoft_store_python(alt):
@@ -321,7 +321,7 @@ def ensure_local_venv(
                 f"Detected: {format_cmd(base_cmd)}"
             )
 
-    # Remove an incomplete environment left by a failed Store Python attempt.
+
     if vdir.exists() and not (vpy.is_file() and _probe([str(vpy)], VERSION_OK_CODE)):
         try:
             import shutil
@@ -401,7 +401,7 @@ def resolve_install_python(
         if not _probe(base, VERSION_OK_CODE) or (
             sys.platform == "win32" and _is_microsoft_store_python(base)
         ):
-            # Prefer python.org Python when the supplied Python cannot create an environment.
+
             discovered = find_base_python(allow_store=False)
             if not discovered:
                 return None, python_missing_message(), EXIT_PYTHON_MISSING
@@ -420,7 +420,7 @@ def resolve_install_python(
 def missing_imports(python_cmd: Sequence[str]) -> List[str]:
     """Return import names that fail under python_cmd."""
     names = [name for name, _ in CLIENT_IMPORTS]
-    # Check all missing modules in one process.
+
     code = (
         "import importlib.util\n"
         f"names = {names!r}\n"
@@ -702,7 +702,7 @@ def _install_packages(
                 world=world,
             )
 
-    # Install into the selected environment; never use --user.
+
     if req.is_file():
         cmd = list(python_cmd) + ["-m", "pip", "install", "-r", str(req)]
     else:
@@ -719,7 +719,7 @@ def _install_packages(
         return False, pip_failure_message(python_cmd, req_path=req, detail=str(exc), world=world)
     combined = f"{proc.stdout or ''}\n{proc.stderr or ''}".strip()
     if proc.returncode != 0:
-        # Try ensurepip again if pip appears to be missing.
+
         if _looks_like_pip_missing(combined):
             ok_pip, _ = ensure_pip(python_cmd, log=log)
             if ok_pip:
@@ -764,7 +764,7 @@ def ensure_client_deps(
     except RuntimeError as exc:
         return False, str(exc) + "\n\n" + python_missing_message(), EXIT_PYTHON_MISSING
 
-    # Print the Python path the Hub must use to launch the client.
+
     def _hub_python_line() -> str:
         return f"HUB_CLIENT_PYTHON={cmd[0]}"
 
@@ -831,7 +831,7 @@ def local_modules_present() -> List[str]:
 
 
 def main(argv: Optional[Iterable[str]] = None) -> int:
-    # Keep ModuleUpdate disabled for imported AP code.
+
     os.environ.setdefault("SKIP_REQUIREMENTS_UPDATE", "1")
     args = list(sys.argv[1:] if argv is None else argv)
     world: Optional[Path] = None

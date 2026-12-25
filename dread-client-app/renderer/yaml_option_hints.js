@@ -19,8 +19,8 @@
     "diagonal_bomb_jump": "A special kind of bomb jump where you gain diagonal momentum from bombs that explode slightly to the side.",
     "diffusion_abuse": "Using Diffusion Beam in certain situations can bypass the usual requirements for some objects.",
     "dna_placement": "Where Metroid DNA may be placed when Required Metroid DNA > 0. prefer_emmi locks DNA onto Central Unit / EMMI-defeat pickups when possible.",
-    "door_lock_rando": "Randomize the weapon needed to open eligible doors. Both sides of a door always match. Only basic lock types are used (safe for open-dread-rando). Ignored for placement when Randovania Door Rando Algorithm is on.",
-    "randovania_door_rando": "When on, door locks use Randovania's Individual Doors placer: every eligible door (and the same-type dock on the other side) is Power Beam while items are placed, then about 60% of those connections are locked from what you can already open when you first reach either side. Uses Doors to Change and Change Doors To. When off, Door Lock Randomizer keeps Bread's current placer.",
+    "door_lock_rando": "Individual Doors rolls each eligible door separately. Door Types rolls one replacement per original lock type across the world. A protected or incompatible door keeps its original lock.",
+    "randovania_door_rando": "Enables Individual Doors when Door Lock Randomizer is set to Vanilla. An explicitly selected mode takes precedence.",
     "early_morph_ball": "If enabled, Morph Ball will be guaranteed early in the seed.",
     "enable_death_counter": "Track and display how many times you have died this seed.",
     "energy_parts": "Number of Energy Parts in the item pool. Four Energy Parts equal one Energy Tank.",
@@ -91,7 +91,7 @@
     "x_starts_released": "Start with X parasites already released (Elun / freeroam flavor).",
     "yaml_player_name": "Your Archipelago slot / player name. Must match the name used when connecting to the server.",
     "disabled_lights": "Check a region to mass-delete its light actors, making rooms darker there.",
-    "change_doors_to": "Which lock types a randomized door may become (beams, missiles, grapple, bombs, Ice/Storm/Diffusion, etc.).",
+    "change_doors_to": "Select replacement locks from Power, Charge, Grapple, Wide, Wave and Plasma Beam, Missile and Super Missile.",
     "doors_to_change": "Which vanilla door lock types may be randomized when Door Lock Rando is Individual Doors, or when Randovania Door Rando Algorithm is on.",
   };
 })(typeof window !== "undefined" ? window : globalThis);

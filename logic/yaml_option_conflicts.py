@@ -242,22 +242,6 @@ def analyze_option_conflicts(values: Dict[str, Any]) -> List[Conflict]:
             }
         )
 
-    access = str(values.get("accessibility") or "items").strip().lower()
-    if access == "minimal":
-        out.append(
-            {
-                "id": "accessibility_minimal_upgrade",
-                "severity": "warning",
-                "title": "Accessibility Minimal upgrades to Items",
-                "message": (
-                    "Accessibility Minimal is upgraded to Items during generation "
-                    "(Metroid Bread victory clearance)."
-                ),
-                "fix": "Set Accessibility to Items (same effective result) or Full.",
-                "fields": ["accessibility"],
-            }
-        )
-
     return out
 
 
@@ -278,7 +262,7 @@ def merge_conflicts_into_result(
     base_msg = str(out.get("message") or "")
     err = next((c for c in conflicts if str(c.get("severity") or "") == "error"), None)
 
-    # Prefer the Full accessibility trick alternative when highlighting Hub fields.
+
     for c in conflicts:
         if c.get("id") == "accessibility_full_blocked" and c.get("trick_alt"):
             out["trick_alt"] = c["trick_alt"]

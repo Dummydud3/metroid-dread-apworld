@@ -11,7 +11,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
-# The world folder contains the logic and client data.
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -32,7 +32,7 @@ def _find_containing_apworld(start: Optional[Path] = None) -> Optional[Path]:
 def _read_world_text(filename: str) -> str:
     """Read a world-package text file from disk, extracted runtime, or .apworld zip."""
     candidates: list[Path] = [ROOT / filename]
-    # Use the same extracted files as the Electron Hub.
+
     raw = (os.environ.get("DREAD_HUB_WORLD_DIR") or "").strip()
     if raw:
         candidates.append(Path(raw) / filename)
@@ -73,7 +73,7 @@ def _read_world_text(filename: str) -> str:
 
     raise FileNotFoundError(f"{filename} not found next to {ROOT}")
 
-# Use a valid Lua name for the pickup handler class.
+
 ITEM_PARENT_BY_ID: Dict[str, str] = {
     "ITEM_WEAPON_WIDE_BEAM": "RandomizerWideBeam",
     "ITEM_WEAPON_PLASMA_BEAM": "RandomizerPlasmaBeam",
@@ -91,7 +91,7 @@ ITEM_PARENT_BY_ID: Dict[str, str] = {
     "ITEM_WEAPON_POWER_BOMB_MAX": "RandomizerPowerBomb",
 }
 
-# Handle AP item names missing from the item mapping.
+
 DNA_ITEM_NAME = "Metroid DNA"
 DNA_DYNAMIC_ITEM_ID = "__AP_DNA_NEXT__"
 
@@ -102,7 +102,7 @@ EXTRA_ITEM_RESOURCES: Dict[str, List[dict]] = {
     "Omega Stream Beam": [{"item_id": "ITEM_WEAPON_POWER_BEAM", "quantity": 1}],
     "Missile Launcher": [{"item_id": "ITEM_WEAPON_MISSILE_LAUNCHER", "quantity": 1}],
     DNA_ITEM_NAME: [{"item_id": DNA_DYNAMIC_ITEM_ID, "quantity": 1}],
-    # Use the ODR item ID; ITEM_SPEED_BOOSTER_UPGRADE is invalid.
+
     "Speed Booster Upgrade": [{"item_id": "ITEM_UPGRADE_SPEED_BOOST_CHARGE", "quantity": 1}],
 }
 
@@ -331,7 +331,7 @@ def resolve_debug_item_name(
 
     suggestions = list(dict.fromkeys(substring_hits + fuzzy))[:limit]
     if not suggestions:
-        # Check more names when suggesting fixes, but do not pick one automatically.
+
         suggestions = difflib.get_close_matches(query, names, n=limit, cutoff=0.2)
     return None, suggestions
 
@@ -421,7 +421,7 @@ def format_dna_receive_lua(message: str, received_pickups: int, inventory_index:
         "  elseif granted == nil then "
         "    Game.LogWarn(0, 'AP DNA: all artifacts already collected') "
         "  end; "
-        # Confirm DNA grants even on error so the item queue can continue.
+
         '  Scenario.WriteToPlayerBlackboard("ReceivedPickups","f",idx + 1); '
         "  if RL.SendReceivedPickups then RL.SendReceivedPickups(tostring(idx + 1)) end; "
         "  if ok and Scenario and Scenario.IsUserInteractionEnabled and Scenario.QueueAsyncPopup "
@@ -527,7 +527,7 @@ def _item_id_to_ap_rules() -> Dict[str, Tuple[str, int]]:
     def consider(ap_name: str, item_id: str, qty: int) -> None:
         if not item_id or item_id == "ITEM_NONE" or qty <= 0:
             return
-        # Use specific item names instead of progressive aliases for the same ID.
+
         prev = rules.get(item_id)
         if prev is None or str(prev[0]).startswith("Progressive"):
             rules[item_id] = (ap_name, int(qty))
@@ -542,7 +542,7 @@ def _item_id_to_ap_rules() -> Dict[str, Tuple[str, int]]:
         for resource in resources:
             consider(ap_name, resource.get("item_id", ""), int(resource.get("quantity", 1) or 1))
 
-    # Use the item aliases required by DreadLogic.
+
     rules["ITEM_GHOST_AURA"] = ("Flash Shift", 1)
     rules["ITEM_UPGRADE_FLASH_SHIFT_CHAIN"] = ("Flash Shift Upgrade", 1)
     return rules
@@ -572,13 +572,13 @@ def counts_from_inventory_amounts(
         ap_name, unit = rule
         unit = max(1, int(unit))
         if item_id == "ITEM_ENERGY_TANKS":
-            # Count tanks as items; IncreaseEnergy handles health.
+
             n = amount // unit
         elif item_id == "ITEM_MAX_LIFE":
-            # Older builds added tank energy to ITEM_MAX_LIFE directly.
+
             n = max(0, (amount - 99) // 100)
         elif item_id == "ITEM_UPGRADE_FLASH_SHIFT_CHAIN":
-            # Flash Shift chain counts are not pickup counts.
+
             continue
         else:
             n = amount // unit
@@ -675,7 +675,7 @@ def counts_from_starting_items(
                 counts.get("Flash Shift Upgrade", 0), max(1, chains // up_amt)
             )
     else:
-        # Each progressive upgrade adds up_amt chains, including the first.
+
         if ghost > 0:
             counts["Flash Shift Upgrade"] = max(
                 counts.get("Flash Shift Upgrade", 0), max(1, chains // up_amt)
@@ -707,7 +707,7 @@ def _lua_toplevel_split_indices(code: str) -> List[int]:
     while i < n:
         c = code[i]
 
-        # Skip a line comment.
+
         if c == "-" and i + 1 < n and code[i + 1] == "-":
             if i + 3 < n and code[i + 2] == "[" and code[i + 3] == "[":
                 i += 4
@@ -719,7 +719,7 @@ def _lua_toplevel_split_indices(code: str) -> List[int]:
                 i += 1
             continue
 
-        # Skip quoted strings.
+
         if c == '"' or c == "'":
             quote = c
             i += 1
@@ -733,7 +733,7 @@ def _lua_toplevel_split_indices(code: str) -> List[int]:
                     break
             continue
 
-        # Skip Lua long strings such as [[...]] and [=[...]=].
+
         if c == "[" and i + 1 < n and code[i + 1] in "=[":
             j = i + 1
             eq = 0
@@ -747,7 +747,7 @@ def _lua_toplevel_split_indices(code: str) -> List[int]:
                 i = n if idx < 0 else idx + len(close)
                 continue
 
-        # Track open brackets.
+
         if c == "{":
             braces += 1
             i += 1
@@ -765,7 +765,7 @@ def _lua_toplevel_split_indices(code: str) -> List[int]:
             i += 1
             continue
 
-        # Track words that open or close Lua blocks.
+
         if at_word_boundary(i) and (c.isalpha() or c == "_"):
             start = i
             i += 1
@@ -791,12 +791,12 @@ def _lua_toplevel_split_indices(code: str) -> List[int]:
                     ends.append(i)
             continue
 
-        # Find where top-level statements end.
+
         if block == 0 and braces == 0 and parens == 0:
             if c == ";":
                 ends.append(i + 1)
             elif c == "\n":
-                # Split only after a non-empty statement.
+
                 ends.append(i + 1)
 
         i += 1
@@ -859,7 +859,7 @@ def pack_lua_chunks(chunks: List[str], buffer_size: int = 4096) -> List[str]:
             if not current:
                 current = piece
                 continue
-            # Join complete statements with semicolons.
+
             candidate = f"{current};{piece}"
             if len(candidate) <= buffer_size:
                 current = candidate
@@ -872,12 +872,26 @@ def pack_lua_chunks(chunks: List[str], buffer_size: int = 4096) -> List[str]:
 
 
 def lua_chunk_has_balanced_quotes(code: str) -> bool:
-    """True if double/single quotes are balanced outside -- comments."""
+    """Check short quotes while treating Lua long strings/comments as opaque."""
     in_dq = in_sq = False
     i = 0
     n = len(code)
     while i < n:
         c = code[i]
+        if not in_dq and not in_sq:
+
+
+
+            comment = code.startswith("--", i)
+            start = i + 2 if comment else i
+            opening = re.match(r"\[(=*)\[", code[start:])
+            if opening:
+                closing = "]" + opening.group(1) + "]"
+                end = code.find(closing, start + opening.end())
+                if end < 0:
+                    return False
+                i = end + len(closing)
+                continue
         if not in_dq and not in_sq and c == "-" and i + 1 < n and code[i + 1] == "-":
             while i < n and code[i] not in "\r\n":
                 i += 1
@@ -910,13 +924,13 @@ def build_bootstrap_chunks(buffer_size: int = 4096) -> List[str]:
     """Build Lua bootstrap chunks compatible with Randovania's DreadExecutor."""
     actors = load_pickup_actors()
     specials = load_special_pickups()
-    # Add one to the bit index when reading Lua's Pickups table.
+
     max_index = 0
     for key in actors:
         max_index = max(max_index, int(key))
     for key in specials:
         max_index = max(max_index, int(key))
-    # Include boss and special pickups even when the actor list omits them.
+
     for pickup_index in pickup_index_to_ap_location():
         max_index = max(max_index, pickup_index)
     num_nodes = max_index + 1
@@ -929,7 +943,7 @@ def build_bootstrap_chunks(buffer_size: int = 4096) -> List[str]:
         boss_index_entries.append(f'["{loc_key}"]={int(index_str)}')
     boss_index_lua = "{" + ",".join(boss_index_entries) + "}"
 
-    # Add the progressive Flash Shift item after loading the scripts.
+
     part0 = f"""
 Game.DoFile('actors/items/randomizer_powerup/scripts/randomizer_powerup.lua')
 if not RL then RL = {{}} end
@@ -1088,7 +1102,7 @@ function RL.ReceivePickup(msg,cls,progression_string,receivedPickupIndex,invento
 end
 """.strip()
 
-    # Save boss deaths from spawn groups and game progress.
+
     try:
         from worlds.metroid_bread.logic import bosses as _bosses_mod
     except Exception:
@@ -1131,7 +1145,7 @@ end
         seen_bb.add(key)
         bb_key_lua.append(f'"{key}"')
 
-    # Track Quiet Robe and X release as separate story events.
+
     story_entries: List[str] = []
     story_keys_lua: List[str] = []
     try:
@@ -1158,7 +1172,7 @@ end
     story_lua = "{" + ",".join(story_entries) + "}"
     story_keys_joined = "{" + ",".join(story_keys_lua) + "}"
 
-    # Insert boss tables separately; keep the DeathLink Lua as plain text.
+
     part3_boss = f"""
 RL.BossSpawnChecks = {spawn_lua}
 RL.BossProgressChecks = {progress_lua}
@@ -1507,15 +1521,16 @@ function RL.GetDeathPollStatus()
     local mode = Game.GetCurrentGameModeID()
     local health = RL.GetEffectiveHealth()
     local max_health = RL.GetMaxHealth()
-    local deaths = RL.GetPlayerDeathCount()
+    local deaths = Blackboard.GetProp("GAME", "ProgressStat_PlayerDeaths")
+    local saved_count = type(deaths) == "number" and tostring(deaths) or ""
     local pending = RL.DeathPending and 1 or 0
     local gen = RL.DeathPollGeneration or 0
     return string.format(
-        "%s,%.1f,%.1f,%d,%d,%d,%s,%s",
+        "%s,%.1f,%.1f,%s,%d,%d,%s,%s",
         mode,
         health,
         max_health,
-        deaths,
+        saved_count,
         pending,
         gen,
         tostring(RL.WasAlive),
@@ -1581,17 +1596,7 @@ function RL.CheckDeath()
     local mode = Game.GetCurrentGameModeID()
     local current_health = RL.GetEffectiveHealth()
     local max_health = RL.GetMaxHealth()
-    local death_count = RL.GetPlayerDeathCount()
-    if RL.LastKnownDeathCount == nil then
-        RL.LastKnownDeathCount = death_count
-    elseif death_count > RL.LastKnownDeathCount then
-        RL.LastKnownDeathCount = death_count
-        -- Do not log another death if OnPlayerDead already handled it.
-        RL.MarkLocalDeath("death_count")
-    end
-    if current_health <= 0 and RL.WasAlive then
-        RL.MarkLocalDeath("health")
-    elseif (
+    if (
         current_health > (max_health * 0.5)
         and not RL.WasAlive
         and mode == "INGAME"
@@ -1643,11 +1648,11 @@ RL.Bootstrap = true
         part3 = part3 + "\n" + min_life
 
 
-    # Paint reachable map areas with flag 4.
+
     fillmap_lua_path = ROOT / "data" / "fillmap_actors.lua"
     fillmap_embed = ""
     if fillmap_lua_path.is_file():
-        # Remove generated header comments before sending the code.
+
         fillmap_embed = "\n".join(
             ln
             for ln in fillmap_lua_path.read_text(encoding="utf-8").splitlines()
@@ -2346,7 +2351,18 @@ function RL.EnsureMapBounds()
 end
 function RL.IsInGameForMapPaint()
     local ok, mode = pcall(Game.GetCurrentGameModeID)
-    return ok and mode == "INGAME"
+    return ok and (mode == "INGAME" or (mode == "INGAME_MENU" and OdrMap and OdrMap.HasLoadedGridScenario))
+end
+function RL.GetReachableMapScenario()
+    if OdrMap and OdrMap.HasLoadedGridScenario then
+        local ok, scenario = pcall(OdrMap.GetLoadedGridScenario)
+        if ok and type(scenario) == "string" then
+            return scenario
+        end
+        return nil
+    end
+    local ok, scenario = pcall(Game.GetScenarioID)
+    if ok then return scenario end
 end
 function RL.NativeVisitWriterReady()
     -- Keep the old VisitBounds readiness check for diagnostics only.
@@ -2376,8 +2392,7 @@ function RL.NativeVisitBoundsSafeReady()
     return OdrMap.HasVisitBoundsSafe == true
 end
 function RL.CanPaintReachableMap()
-    -- Paint only in INGAME when a safe painting helper is ready.
-    -- Never enable the older VisitBounds path.
+    -- Require a ready painter in gameplay or on a supported pause map.
     if not RL.IsInGameForMapPaint() then
         return false
     end
@@ -2437,16 +2452,25 @@ function RL.CountReachableAreas(by_scenario)
     end
     return total
 end
-function RL.ApplyReachableMap(by_scenario)
-    if type(by_scenario) ~= "table" then
-        return "bad-arg"
+function RL.UnlockPendingWorldMapRegions()
+    local pending = RL.PendingWorldMapRegions
+    if not pending or next(pending) == nil or not RL.IsInGameForMapPaint() then
+        return
     end
-    RL.EnsureMapBounds()
-    RL.LastReachable = by_scenario
-    local total = RL.CountReachableAreas(by_scenario)
-    -- Paint reachable rooms only in the current scenario's grid.
-    local scen = nil
-    pcall(function() scen = tostring(Game.GetScenarioID()) end)
+    for scenario, bounds in pairs(pending) do
+        local ok, unlocked, reason = pcall(OdrMap.UnlockWorldRegion, scenario,
+            bounds[1], bounds[2], bounds[3], bounds[4])
+        if ok and unlocked == true then
+            pending[scenario] = nil
+            if reason == "unlocked" then
+                RL.SendApLog("AP_MAP: world-map region unlocked " .. scenario)
+            end
+        end
+    end
+end
+function RL.PaintLoadedReachableMap()
+    local by_scenario = RL.LastReachable
+    local total = RL.LastReachableCount or 0
     local painted = 0
     local failed = 0
     if not RL.CanPaintReachableMap() then
@@ -2465,12 +2489,23 @@ function RL.ApplyReachableMap(by_scenario)
                 RL.SendApLog("AP_MAP: paint gated — queued "..tostring(total).." areas")
             end
         end
-    elseif scen and type(by_scenario[scen]) == "table" then
-        for _, area in ipairs(by_scenario[scen]) do
-            if RL.VisitAreaBounds(scen, area) then
-                painted = painted + 1
-            else
-                failed = failed + 1
+    else
+        local scen = RL.GetReachableMapScenario()
+        if scen == nil then
+            RL.LastPaintedGrid = nil
+            return "queued"
+        end
+        if RL.LastPaintedGrid == scen then
+            return "up-to-date"
+        end
+        RL.LastPaintedGrid = scen
+        if type(by_scenario[scen]) == "table" then
+            for _, area in ipairs(by_scenario[scen]) do
+                if RL.VisitAreaBounds(scen, area) then
+                    painted = painted + 1
+                else
+                    failed = failed + 1
+                end
             end
         end
         if painted > 0 then
@@ -2490,7 +2525,7 @@ function RL.ApplyReachableMap(by_scenario)
         local sig = tostring(scen).."|"..tostring(painted).."|"..tostring(failed).."|"..ready
         if sig ~= RL.MapBoundsPaintLastSig then
             RL.MapBoundsPaintLastSig = sig
-            RL.SendApLog("AP_MAP: reachable bounds paint ok n="..tostring(painted).." fail="..tostring(failed).." ready="..ready)
+            RL.SendApLog("AP_MAP: reachable bounds paint "..scen.." ok n="..tostring(painted).." fail="..tostring(failed).." ready="..ready)
         end
     end
     -- Keep bright fillmap painting off by default; use dim bounds.
@@ -2511,6 +2546,46 @@ function RL.ApplyReachableMap(by_scenario)
     end
     return tostring(painted + fill_n)
 end
+function RL.ApplyReachableMap(by_scenario)
+    if type(by_scenario) ~= "table" then
+        return "bad-arg"
+    end
+    RL.EnsureMapBounds()
+    RL.LastReachable = by_scenario
+    RL.LastReachableCount = RL.CountReachableAreas(by_scenario)
+    RL.LastPaintedGrid = nil
+    if OdrMap and OdrMap.HasWorldRegionUnlockWriter and RL.ScenarioAreaBox then
+        local pending = RL.PendingWorldMapRegions or {}
+        for scenario, areas in pairs(by_scenario) do
+            local bounds = RL.ScenarioAreaBox[scenario]
+            if bounds and type(areas) == "table" and #areas > 0 then
+                pending[scenario] = bounds
+            end
+        end
+        RL.PendingWorldMapRegions = pending
+        RL.UnlockPendingWorldMapRegions()
+    end
+    return RL.PaintLoadedReachableMap()
+end
+function RL.TickReachableMap()
+    -- Called on the GUI thread so remote maps can repaint during pause.
+    if not (OdrMap and OdrMap.HasLoadedGridScenario) then
+        return
+    end
+    if RL.IsInGameForMapPaint() then
+        RL.UnlockPendingWorldMapRegions()
+        if (RL.LastReachableCount or 0) > 0 then
+            RL.PaintLoadedReachableMap()
+        end
+        return
+    end
+    RL.LastPaintedGrid = nil
+    if Game.GetCurrentGameModeID() == "MAINMENU" then
+        RL.PendingWorldMapRegions = nil
+        RL.LastReachable = {}
+        RL.LastReachableCount = 0
+    end
+end
 function RL.ReapplyLastReachable()
     if RL.LastReachable and next(RL.LastReachable) ~= nil then
         return RL.ApplyReachableMap(RL.LastReachable)
@@ -2527,7 +2602,7 @@ Game.AddSF(2.0, "RL.EnsureMapBounds", "")
 
     chunks = [part0, part1, part2, part3, part_map]
 
-    # Set pickup properties for each scenario.
+
     by_scenario: Dict[str, List[Tuple[str, int]]] = {}
     for index_str, data in actors.items():
         scenario = data["scenario"]
@@ -2550,7 +2625,7 @@ Game.AddSF(2.0, "RL.EnsureMapBounds", "")
         )
         chunks.append(code)
 
-    # Keep every send within buffer_size.
+
     packed = pack_lua_chunks(chunks, buffer_size)
     for i, piece in enumerate(packed):
         if len(piece) > buffer_size:
@@ -2616,18 +2691,18 @@ def inventory_grant_would_be_noop(
     stackable = {
         "ITEM_WEAPON_MISSILE_MAX",
         "ITEM_WEAPON_POWER_BOMB_MAX",
-        # IncreaseEnergy raises both maximum and current health.
+
         "ITEM_ENERGY_TANKS",
-        # Older builds granted tanks through ITEM_MAX_LIFE.
+
         "ITEM_MAX_LIFE",
         "ITEM_LIFE_SHARDS",
         "ITEM_NONE",
-        # Always grant single-stage upgrades that can stack.
+
         "ITEM_UPGRADE_FLASH_SHIFT_CHAIN",
         "ITEM_UPGRADE_SPEED_BOOST_CHARGE",
     }
 
-    # Skip a single-stage grant only when all its resources are owned.
+
     if len(stages) == 1:
         checked = 0
         for res in stages[0]:
@@ -2650,7 +2725,7 @@ def inventory_grant_would_be_noop(
             checked += 1
         return checked > 0
 
-    # Grant the first missing stage of a multi-stage item.
+
     saw_stage = False
     for stage in stages:
         if not stage:
@@ -2719,7 +2794,7 @@ def deathlink_display_message(
     return f"Received from {src}"
 
 
-# Use joke tips for local deaths and real causes for DeathLink deaths.
+
 LOCAL_DEATH_JOKE_TIPS: Tuple[Tuple[str, str], ...] = (
     ("DEATHLINK", "Samus experienced a skill issue"),
     ("DEATHLINK", "Maybe try dodging next time"),
@@ -2728,7 +2803,7 @@ LOCAL_DEATH_JOKE_TIPS: Tuple[Tuple[str, str], ...] = (
     ("DEATHLINK", "Your friends must love playing with you")
 )
 
-# Check whether a local death happened outside a reachable area.
+
 OUT_OF_LOGIC_DEATH_JOKE_TIPS: Tuple[Tuple[str, str], ...] = (
     ("OUT OF LOGIC", "Out of logic and out of luck"),
     ("OUT OF LOGIC", "Dawg you dont even belong here"),
@@ -2740,7 +2815,7 @@ OUT_OF_LOGIC_DEATH_JOKE_TIPS: Tuple[Tuple[str, str], ...] = (
     ("OUT OF LOGIC", "Not even close my guy"),
 )
 
-# Add heat, lava, and cold once their death causes can be told apart.
+
 ENVIRONMENTAL_DEATH_JOKE_TIPS: Tuple[Tuple[str, str], ...] = (
     ("ENVIRONMENT", "The room itself wanted you dead"),
     ("ENVIRONMENT", "Suit check failed spectacularly"),
@@ -2749,7 +2824,7 @@ ENVIRONMENTAL_DEATH_JOKE_TIPS: Tuple[Tuple[str, str], ...] = (
     ("ENVIRONMENT", "Maybe bring the right suit next time"),
 )
 
-# Return scenario;x;y from Lua, or an empty string on failure.
+
 QUERY_PLAYER_WORLD_POS_LUA = """
 if RL ~= nil and type(RL.LastDeathWorldPos) == "string" and RL.LastDeathWorldPos ~= "" then
   return RL.LastDeathWorldPos
@@ -2781,7 +2856,7 @@ end
 return tostring(scen) .. ";" .. tostring(x) .. ";" .. tostring(y)
 """.strip()
 
-# Read AP_DEATH logs with an optional scenario and position.
+
 _AP_DEATH_DIED_RE = re.compile(
     r"AP_DEATH:\s*Player died(?:\|([^\s|]+))?",
     re.IGNORECASE,

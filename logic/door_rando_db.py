@@ -9,10 +9,10 @@ from typing import Dict, FrozenSet, Optional
 
 from worlds.metroid_bread.logic.logic_parser import read_database_bytes
 
-# Use real files for standalone tools and pkgutil for zip installs.
+
 _LOGIC_DB = Path(__file__).resolve().parents[1] / "logic_database"
 
-# Door types AP can use as new Individual Doors locks.
+
 BASIC_ODR_DOOR_TYPES: FrozenSet[str] = frozenset({
     "power_beam",
     "charge_beam",
@@ -22,6 +22,11 @@ BASIC_ODR_DOOR_TYPES: FrozenSet[str] = frozenset({
     "plasma_beam",
     "missile",
     "super_missile",
+})
+
+
+
+EXPANDED_ODR_DOOR_TYPES = BASIC_ODR_DOOR_TYPES | frozenset({
     "ice_missile",
     "storm_missile",
     "diffusion_beam",
@@ -30,21 +35,18 @@ BASIC_ODR_DOOR_TYPES: FrozenSet[str] = frozenset({
     "power_bomb",
 })
 
-# Keep the longer Phase-2 name for callers using it.
-EXPANDED_ODR_DOOR_TYPES: FrozenSet[str] = BASIC_ODR_DOOR_TYPES
 
-# Never use these unsupported door types as patch targets.
 ODR_CANNOT_ADD_DOOR_TYPES: FrozenSet[str] = frozenset({
     "phantom_cloak",
     "phase_shift",
 })
 
-# Exclude dead doors because AP cannot restore them safely.
+
 DEFERRED_CHANGE_TO_DOOR_TYPES: FrozenSet[str] = frozenset({
     "closed",
 })
 
-# Actor types ODR recognizes as doors.
+
 ODR_PATCHABLE_DOOR_ACTORDEFS: FrozenSet[str] = frozenset({
     "doorframe",
     "doorpowerpower",
@@ -61,7 +63,7 @@ ODR_PATCHABLE_DOOR_ACTORDEFS: FrozenSet[str] = frozenset({
     "doorpresenceframe",
 })
 
-# Ignore weaknesses that ODR does not recognize as door types.
+
 NON_PATCHABLE_SOURCE_WEAKNESSES: FrozenSet[str] = frozenset({
     "Phase Shift Door",
     "Artaria Thermal Door",
@@ -189,7 +191,7 @@ def header_change_to() -> FrozenSet[str]:
 
 
 def basic_change_to_weaknesses() -> FrozenSet[str]:
-    """RDV change_to ∩ Phase-2 ODR-addable types (excl. Closed / Sensor)."""
+    """Replacement targets supported by both the logic database and the current roll policy."""
     odr = weakness_odr_types()
     out = set()
     for name in header_change_to():
@@ -204,13 +206,8 @@ def basic_change_to_weaknesses() -> FrozenSet[str]:
 
 
 def to_shuffle_proportion() -> float:
-    """Legacy header proportion (0.6). Prefer ``reroute_shuffle_proportion``."""
+    """Randovania header proportion (metadata; pre-fill placement uses eligible doors)."""
     return float(dock_rando_config()["to_shuffle_proportion"])
-
-
-def reroute_shuffle_proportion() -> float:
-    """Fraction of non-assist eligible docks that enter the reroute (lock) set."""
-    return 0.85
 
 
 def force_change_two_way() -> bool:
@@ -222,5 +219,5 @@ def odr_type_for_weakness(weakness: str) -> Optional[str]:
 
 
 def patchable_door_types() -> FrozenSet[str]:
-    """ODR door_type strings allowed in door_patches (Phase-2 expanded pool)."""
+    """Door types supported when reading saved patch assignments, including older seeds."""
     return EXPANDED_ODR_DOOR_TYPES

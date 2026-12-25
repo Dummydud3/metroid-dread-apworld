@@ -6,17 +6,17 @@ import warnings
 
 
 if sys.platform in ("win32", "darwin") and not (3, 11, 9) <= sys.version_info < (3, 14, 0):
-    # Official micro version updates. This should match the number in docs/running from source.md.
+
     raise RuntimeError(f"Incompatible Python Version found: {sys.version_info}. "
                        "Official 3.11.9 through 3.13.x is supported.")
 elif sys.platform in ("win32", "darwin") and sys.version_info < (3, 11, 13):
-    # There are known security issues, but no easy way to install fixed versions on Windows for testing.
+
     warnings.warn(f"Python Version {sys.version_info} has security issues. Don't use in production.")
 elif not (3, 11, 0) <= sys.version_info < (3, 14, 0):
-    # Other platforms may get security backports instead of micro updates, so the number is unreliable.
+
     raise RuntimeError(f"Incompatible Python Version found: {sys.version_info}. 3.11.0 through 3.13.x is supported.")
 
-# don't run update if environment is frozen/compiled or if not the parent process (skip in subprocess)
+
 _skip_update = bool(
     getattr(sys, "frozen", False) or 
     multiprocessing.parent_process() or 
@@ -42,7 +42,7 @@ requirements_files = RequirementsSet((os.path.join(local_dir, 'requirements.txt'
 
 if not update_ran:
     for entry in os.scandir(os.path.join(local_dir, "worlds")):
-        # skip .* (hidden / disabled) folders
+
         if not entry.name.startswith("."):
             if entry.is_dir():
                 req_file = os.path.join(entry.path, "requirements.txt")
@@ -51,7 +51,7 @@ if not update_ran:
 
 
 def check_pip():
-    # detect if pip is available
+
     try:
         import pip  # noqa: F401
     except ImportError:
@@ -59,7 +59,7 @@ def check_pip():
 
 
 def confirm(msg: str):
-    # Hub / --electron / --nogui: no stdin — never block on "press enter".
+
     noninteractive = (
         not sys.stdin.isatty()
         or os.environ.get("SKIP_REQUIREMENTS_UPDATE", "").lower() in ("1", "true", "yes")
@@ -103,7 +103,7 @@ def update(yes: bool = False, force: bool = False) -> None:
             update_command()
             return
 
-        prev = ""  # if a line ends in \ we store here and merge later
+        prev = ""
         for req_file in requirements_files:
             path = os.path.join(os.path.dirname(sys.argv[0]), req_file)
             if not os.path.exists(path):
@@ -112,20 +112,20 @@ def update(yes: bool = False, force: bool = False) -> None:
                 for line in requirementsfile:
                     if not line or line.lstrip(" \t")[0] == "#":
                         if not prev:
-                            continue  # ignore comments
+                            continue
                         line = ""
                     elif line.rstrip("\r\n").endswith("\\"):
-                        prev = prev + line.rstrip("\r\n")[:-1] + " "  # continue on next line
+                        prev = prev + line.rstrip("\r\n")[:-1] + " "
                         continue
                     line = prev + line
-                    line = line.split("--hash=")[0]  # remove hashes from requirement for version checking
+                    line = line.split("--hash=")[0]
                     prev = ""
                     if line.startswith(("https://", "git+https://")):
-                        # extract name and version for url
+
                         rest = line.split('/')[-1]
                         line = ""
                         if "#egg=" in rest:
-                            # from egg info
+
                             rest, egg = rest.split("#egg=", 1)
                             egg = egg.split(";", 1)[0].rstrip()
                             if any(compare in egg for compare in ("==", ">=", ">", "<", "<=", "!=")):
@@ -137,16 +137,16 @@ def update(yes: bool = False, force: bool = False) -> None:
                         if "@" in rest and not line:
                             raise ValueError("Can't deduce version from requirement")
                         elif not line:
-                            # from filename
+
                             rest = rest.replace(".zip", "-").replace(".tar.gz", "-")
                             name, version, _ = rest.split("-", 2)
                             line = f'{egg or name}=={version}'
                     elif "@" in line and "#" in line:
-                        # PEP 508 does not allow us to specify a version, so we use custom syntax
+
                         name, rest = line.split("@", 1)
                         version = rest.split("#", 1)[1].split(";", 1)[0].rstrip()
                         line = f"{name.rstrip()}=={version}"
-                        if ";" in rest:  # keep marker
+                        if ";" in rest:
                             line += rest[rest.find(";"):]
                     requirements = pkg_resources.parse_requirements(line)
                     for requirement in map(str, requirements):

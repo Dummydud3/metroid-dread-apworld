@@ -38,7 +38,7 @@ def check_mod(mod_root: Path) -> list[tuple[str, bool, str]]:
         )
     )
 
-    # Try both the DreadRandovania folder and the older flat layout.
+
     candidates = [
         mod_root / "DreadRandovania",
         mod_root,
@@ -98,7 +98,7 @@ async def try_handshake(host: str, port: int) -> str:
         return f"CONNECT FAILED: {e}"
 
     try:
-        # Send the same handshake and multiworld interest as the client.
+
         writer.write(b"1" + (2).to_bytes(1, "little"))
         await asyncio.wait_for(writer.drain(), timeout=5)
         resp = await asyncio.wait_for(reader.read(1024), timeout=5)

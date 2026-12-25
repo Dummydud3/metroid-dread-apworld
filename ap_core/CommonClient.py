@@ -35,7 +35,7 @@ if typing.TYPE_CHECKING:
 
 logger = logging.getLogger("Client")
 
-# without terminal, we have to use gui mode
+
 gui_enabled = not sys.stdout or "--nogui" not in sys.argv
 
 
@@ -198,11 +198,11 @@ class ClientCommandProcessor(CommandProcessor):
 
 
 class CommonContext:
-    # The following attributes are used to Connect and should be adjusted as needed in subclasses
+
     tags: typing.Set[str] = {"AP"}
     game: typing.Optional[str] = None
     items_handling: typing.Optional[int] = None
-    want_slot_data: bool = True  # should slot_data be retrieved via Connect
+    want_slot_data: bool = True
 
     class NameLookupDict:
         """A specialized dict, with helper methods, for id -> name item/location data package lookups by game."""
@@ -214,7 +214,7 @@ class CommonContext:
             self._game_store: typing.Dict[str, typing.ChainMap[int, str]] = collections.defaultdict(
                 lambda: collections.ChainMap(self._archipelago_lookup, Utils.KeyedDefaultDict(self._unknown_item)))
 
-        # noinspection PyTypeChecker
+
         def __getitem__(self, key: str) -> typing.Mapping[int, str]:
             assert isinstance(key, str), f"ctx.{self.lookup_type}_names used with an id, use the lookup_in_ helpers instead"
             return self._game_store[key]
@@ -250,11 +250,11 @@ class CommonContext:
             id_to_name_lookup_table.update({code: name for name, code in name_to_id_lookup_table.items()})
             self._game_store[game] = collections.ChainMap(self._archipelago_lookup, id_to_name_lookup_table)
             if game == "Archipelago":
-                # Keep track of the Archipelago data package separately so if it gets updated in a custom datapackage,
+
                 self._archipelago_lookup.clear()
                 self._archipelago_lookup.update(id_to_name_lookup_table)
 
-    # defaults
+
     starting_reconnect_delay: int = 5
     current_reconnect_delay: int = starting_reconnect_delay
     command_processor: typing.Type[CommandProcessor] = ClientCommandProcessor
@@ -268,12 +268,12 @@ class CommonContext:
     server: typing.Optional[Endpoint] = None
     server_version: Version = Version(0, 0, 0)
     generator_version: Version = Version(0, 0, 0)
-    current_energy_link_value: typing.Optional[int] = None  # to display in UI, gets set by server
-    max_size: int = 16*1024*1024  # 16 MB of max incoming packet size
+    current_energy_link_value: typing.Optional[int] = None
+    max_size: int = 16*1024*1024
 
-    last_death_link: float = time.time()  # last send/received death link on AP layer
+    last_death_link: float = time.time()
 
-    # remaining type info
+
     slot_info: dict[int, NetworkSlot]
     """Slot Info from the server for the current connection"""
     server_address: str | None
@@ -303,7 +303,7 @@ class CommonContext:
     seed_name: str | None
     """Seed name that will be validated on opening a socket if present"""
 
-    # locations
+
     locations_checked: set[int]
     """
     Local container of location ids checked to signal that LocationChecks should be resent after reconnecting
@@ -325,7 +325,7 @@ class CommonContext:
     locations_info: dict[int, NetworkItem]
     """Dict of location id: NetworkItem info from LocationScouts request"""
 
-    # data storage
+
     stored_data: dict[str, typing.Any]
     """
     Data Storage values by key that were retrieved from the server
@@ -334,14 +334,14 @@ class CommonContext:
     stored_data_notification_keys: set[str]
     """Current container of watched Data Storage keys, managed by ctx.set_notify"""
 
-    # internals
+
     _messagebox: typing.Optional["kvui.MessageBox"] = None
     """Current message box through kvui"""
     _messagebox_connection_loss: typing.Optional["kvui.MessageBox"] = None
     """Message box reporting a loss of connection"""
 
     def __init__(self, server_address: typing.Optional[str] = None, password: typing.Optional[str] = None) -> None:
-        # server state
+
         self.server_address = server_address
         self.username = None
         self.password = password
@@ -353,7 +353,7 @@ class CommonContext:
             "remaining": "disabled",
         }
 
-        # own state
+
         self.finished_game = False
         self.ready = False
         self.team = None
@@ -361,12 +361,12 @@ class CommonContext:
         self.auth = None
         self.seed_name = None
 
-        self.locations_checked = set()  # local state
+        self.locations_checked = set()
         self.locations_scouted = set()
         self.items_received = []
-        self.missing_locations = set()  # server state
-        self.checked_locations = set()  # server state
-        self.server_locations = set()  # all locations the server knows of, missing_location | checked_locations
+        self.missing_locations = set()
+        self.checked_locations = set()
+        self.server_locations = set()
         self.locations_info = {}
 
         self.stored_data = {}
@@ -375,7 +375,7 @@ class CommonContext:
         self.input_queue = asyncio.Queue()
         self.input_requests = 0
 
-        # game state
+
         self.player_names = {0: "Archipelago"}
         self.exit_event = asyncio.Event()
         self.watcher_event = asyncio.Event()
@@ -386,7 +386,7 @@ class CommonContext:
 
         self.jsontotextparser = JSONtoTextParser(self)
         self.rawjsontotextparser = RawJSONtoTextParser(self)
-        # Local datapackage may omit this game (stub worlds/, offline Hub, rename lag).
+
         if self.game:
             local_game = network_data_package.get("games", {}).get(self.game) or {}
             local_checksum = local_game.get("checksum")
@@ -394,7 +394,7 @@ class CommonContext:
                 self.checksums[self.game] = local_checksum
         self.update_data_package(network_data_package)
 
-        # execution
+
         self.keep_alive_task = asyncio.create_task(keep_alive(self), name="Bouncy")
 
     @property
@@ -543,7 +543,7 @@ class CommonContext:
 
     def on_print_json(self, args: dict):
         if self.ui:
-            # send copy to UI
+
             self.ui.print_json(copy.deepcopy(args["data"]))
 
         logging.getLogger("FileLog").info(self.rawjsontotextparser(copy.deepcopy(args["data"])),
@@ -570,7 +570,7 @@ class CommonContext:
                 flag = Permission(permission_flag)
                 logger.info(f"{permission_name.capitalize()} permission: {flag.name}")
                 self.permissions[permission_name] = flag.name
-            except Exception as e:  # safeguard against permissions that may be implemented in the future
+            except Exception as e:
                 logger.exception(e)
 
     async def shutdown(self):
@@ -592,18 +592,18 @@ class CommonContext:
         if self.input_task:
             self.input_task.cancel()
     
-    # Hints
+
     def update_hint(self, location: int, finding_player: int, status: typing.Optional[HintStatus]) -> None:
         msg = {"cmd": "UpdateHint", "location": location, "player": finding_player}
         if status is not None:
             msg["status"] = status
         async_start(self.send_msgs([msg]), name="update_hint")
     
-    # DataPackage
+
     async def prepare_data_package(self, relevant_games: typing.Set[str],
                                    remote_data_package_checksums: typing.Dict[str, str]):
         """Validate that all data is present for the current multiworld."""
-        # by documentation any game can use Archipelago locations/items -> always relevant
+
         relevant_games.add("Archipelago")
 
         needed_updates: typing.Set[str] = set()
@@ -613,12 +613,12 @@ class CommonContext:
 
             remote_checksum: typing.Optional[str] = remote_data_package_checksums.get(game)
 
-            if not remote_checksum:  # custom data package and no checksum for this game
+            if not remote_checksum:
                 needed_updates.add(game)
                 continue
 
             cached_checksum: typing.Optional[str] = self.checksums.get(game)
-            # no action required if cached version is new enough
+
             if remote_checksum != cached_checksum:
                 local_checksum: typing.Optional[str] = network_data_package["games"].get(game, {}).get("checksum")
                 if remote_checksum == local_checksum:
@@ -626,7 +626,7 @@ class CommonContext:
                 else:
                     cached_game = Utils.load_data_package_for_checksum(game, remote_checksum)
                     cache_checksum: typing.Optional[str] = cached_game.get("checksum")
-                    # download remote version if cache is not new enough
+
                     if remote_checksum != cache_checksum:
                         needed_updates.add(game)
                     else:
@@ -667,7 +667,7 @@ class CommonContext:
             current_cache[self.game] = data
         Utils.persistent_store("groups_by_checksum", self.checksums[self.game], current_cache)
 
-    # data storage
+
 
     def set_notify(self, *keys: str) -> None:
         """Subscribe to be notified of changes to selected data storage keys."""
@@ -678,7 +678,7 @@ class CommonContext:
                                         {"cmd": "SetNotify",
                                          "keys": list(new_keys)}]))
 
-    # DeathLink hooks
+
 
     def on_deathlink(self, data: typing.Dict[str, typing.Any]) -> None:
         """Gets dispatched when a new DeathLink is triggered by another linked player."""
@@ -721,16 +721,16 @@ class CommonContext:
         from kvui import MessageBox
         if self._messagebox:
             self._messagebox.dismiss()
-        # make "Multiple exceptions" look nice
+
         text = str(text).replace('[Errno', '\n[Errno').strip()
-        # split long messages into title and text
+
         parts = title.split('. ', 1)
         if len(parts) == 1:
             parts = title.split(', ', 1)
         if len(parts) > 1:
             text = parts[1] + '\n\n' + text
             title = parts[0]
-        # display error
+
         self._messagebox = MessageBox(title, text, error=True)
         self._messagebox.open()
         return self._messagebox
@@ -761,9 +761,9 @@ class CommonContext:
             if sys.stdin.fileno() != 0:
                 from multiprocessing import parent_process
                 if parent_process():
-                    return  # ignore MultiProcessing pipe
+                    return
 
-            # steam overlay breaks when starting console_loop
+
             if 'gameoverlayrenderer' in os.environ.get('LD_PRELOAD', ''):
                 logger.info("Skipping terminal input, due to conflicting Steam Overlay detected. Please use GUI only.")
             else:
@@ -774,7 +774,7 @@ async def keep_alive(ctx: CommonContext, seconds_between_checks=100):
     """some ISPs/network configurations drop TCP connections if no payload is sent (ignore TCP-keep-alive)"""
     seconds_elapsed = 0
     while not ctx.exit_event.is_set():
-        await asyncio.sleep(1)  # short sleep to not block program shutdown
+        await asyncio.sleep(1)
         if ctx.server and ctx.slot:
             seconds_elapsed += 1
             if seconds_elapsed > seconds_between_checks:
@@ -787,10 +787,10 @@ async def server_loop(ctx: CommonContext, address: typing.Optional[str] = None) 
         logger.error('Already connected')
         return
 
-    if address is None:  # set through CLI or APBP
+    if address is None:
         address = ctx.server_address
 
-    # Wait for the user to provide a multiworld server address
+
     if not address:
         logger.info('Please connect to an Archipelago server.')
         return
@@ -814,7 +814,7 @@ async def server_loop(ctx: CommonContext, address: typing.Optional[str] = None) 
 
     logger.info(f'Connecting to Archipelago server at {address}')
     try:
-        port = server_url.port or 38281  # raises ValueError if invalid
+        port = server_url.port or 38281
         socket = await websockets.connect(address, port=port, ping_timeout=None, ping_interval=None,
                                           ssl=get_ssl_context() if address.startswith("wss://") else None,
                                           max_size=ctx.max_size)
@@ -830,9 +830,9 @@ async def server_loop(ctx: CommonContext, address: typing.Optional[str] = None) 
                 await process_server_cmd(ctx, msg)
         logger.warning(f"Disconnected from multiworld server{reconnect_hint()}")
     except websockets.InvalidMessage:
-        # probably encrypted
+
         if address.startswith("ws://"):
-            # try wss
+
             await server_loop(ctx, "ws" + address[1:])
         else:
             ctx.handle_connection_loss(f"Lost connection to the multiworld server due to InvalidMessage"
@@ -897,7 +897,7 @@ async def process_server_cmd(ctx: CommonContext, args: dict):
             ctx.hint_cost = int(args['hint_cost'])
             ctx.check_points = int(args['location_check_points'])
 
-            if "players" in args:  # TODO remove when servers sending this are outdated
+            if "players" in args:
                 players = args.get("players", [])
                 if len(players) < 1:
                     logger.info('No player connected')
@@ -911,7 +911,7 @@ async def process_server_cmd(ctx: CommonContext, args: dict):
                             current_team = network_player.team
                         logger.info('    %s (Player %d)' % (network_player.alias, network_player.slot))
 
-            # update data package
+
             data_package_checksums = args.get("datapackage_checksums", {})
             await ctx.prepare_data_package(set(args["games"]), data_package_checksums)
 
@@ -934,7 +934,7 @@ async def process_server_cmd(ctx: CommonContext, args: dict):
                             'This probably means you have to update.')
         elif 'InvalidItemsHandling' in errors:
             raise Exception('The item handling flags requested by the client are not supported')
-        # last to check, recoverable problem
+
         elif 'InvalidPassword' in errors:
             logger.error('Invalid password')
             ctx.password = None
@@ -948,7 +948,7 @@ async def process_server_cmd(ctx: CommonContext, args: dict):
         ctx.username = ctx.auth
         ctx.team = args["team"]
         ctx.slot = args["slot"]
-        # int keys get lost in JSON transfer
+
         ctx.slot_info = {0: NetworkSlot("Archipelago", "Archipelago", SlotType.player)}
         ctx.slot_info.update({int(pid): data for pid, data in args["slot_info"].items()})
         ctx.hint_points = args.get("hint_points", 0)
@@ -977,7 +977,7 @@ async def process_server_cmd(ctx: CommonContext, args: dict):
         if ctx.finished_game:
             await ctx.send_msgs([{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
 
-        # Get the server side view of missing as of time of connecting.
+
         ctx.missing_locations = set(args["missing_locations"])
         ctx.checked_locations = set(args["checked_locations"])
         ctx.server_locations = ctx.missing_locations | ctx. checked_locations
@@ -1029,7 +1029,7 @@ async def process_server_cmd(ctx: CommonContext, args: dict):
 
     elif cmd == "Bounced":
         tags = args.get("tags", [])
-        # we can skip checking "DeathLink" in ctx.tags, as otherwise we wouldn't have been send this
+
         if "DeathLink" in tags and ctx.last_death_link != args["data"]["time"]:
             ctx.on_deathlink(args["data"])
 
@@ -1086,7 +1086,7 @@ def get_base_parser(description: typing.Optional[str] = None):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument('--connect', default=None, help='Address of the multiworld host.')
     parser.add_argument('--password', default=None, help='Password of the multiworld host.')
-    if sys.stdout:  # If terminal output exists, offer gui-less mode
+    if sys.stdout:
         parser.add_argument('--nogui', default=False, action='store_true', help="Turns off Client GUI.")
     return parser
 
@@ -1116,11 +1116,11 @@ def handle_url_arg(args: "argparse.Namespace",
 
 def run_as_textclient(*args):
     class TextContext(CommonContext):
-        # Text Mode to use !hint and such with games that have no text entry
+
         tags = CommonContext.tags | {"TextOnly"}
-        game = ""  # empty matches any game since 0.3.2
-        items_handling = 0b111  # receive all items for /received
-        want_slot_data = False  # Can't use game specific slot_data
+        game = ""
+        items_handling = 0b111
+        want_slot_data = False
 
         async def server_auth(self, password_requested: bool = False):
             if password_requested and not self.password:
@@ -1157,7 +1157,7 @@ def run_as_textclient(*args):
 
     args = handle_url_arg(args, parser=parser)
 
-    # use colorama to display colored text highlighting on windows
+
     colorama.just_fix_windows_console()
 
     asyncio.run(main(args))
@@ -1165,5 +1165,5 @@ def run_as_textclient(*args):
 
 
 if __name__ == '__main__':
-    logging.getLogger().setLevel(logging.INFO)  # force log-level to work around log level resetting to WARNING
-    run_as_textclient(*sys.argv[1:])  # default value for parse_args
+    logging.getLogger().setLevel(logging.INFO)
+    run_as_textclient(*sys.argv[1:])

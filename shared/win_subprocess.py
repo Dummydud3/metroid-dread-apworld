@@ -7,7 +7,7 @@ import os
 import subprocess
 from typing import Any, Mapping, MutableMapping, Optional, Sequence, Union
 
-# Use CREATE_NO_WINDOW to hide Windows console windows.
+
 _CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
 
 
@@ -20,7 +20,7 @@ def hidden_subprocess_kwargs(
         return {}
     startupinfo = subprocess.STARTUPINFO()
     startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-    startupinfo.wShowWindow = 0  # Hide the Windows window.
+    startupinfo.wShowWindow = 0
     return {
         "startupinfo": startupinfo,
         "creationflags": _CREATE_NO_WINDOW | int(extra_creationflags),
@@ -31,7 +31,7 @@ def merge_run_kwargs(user: Optional[Mapping[str, Any]] = None) -> dict:
     """Merge caller kwargs with hidden-console defaults (user wins on conflicts)."""
     merged: dict = dict(hidden_subprocess_kwargs())
     if user:
-        # Combine both sets of process flags.
+
         if "creationflags" in user and "creationflags" in merged:
             merged["creationflags"] = int(merged["creationflags"]) | int(
                 user["creationflags"]

@@ -12,7 +12,7 @@ from worlds.metroid_bread.logic.logic_parser import REGION_FILES, read_database_
 
 NodeId = Tuple[str, str, str]
 
-# Use the file path only as a fallback for standalone tools.
+
 LOGIC_DB = Path(__file__).resolve().parents[1] / "logic_database"
 DEFAULT_START: NodeId = ("Artaria", "Intro Room", "Start Point")
 DEFAULT_PATCHER_REF = {"scenario": "s010_cave", "actor": "StartPoint0"}
@@ -91,7 +91,7 @@ def load_starting_locations() -> List[StartingLocationInfo]:
                     )
                 )
 
-    # List default first, then sort paths alphabetically.
+
     starts.sort(key=lambda s: (not s.is_default, s.path))
     _CACHE = starts
     _BY_PATH = {s.path: s for s in starts}

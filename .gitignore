@@ -1,4 +1,4 @@
-# Python cache files.
+
 __pycache__/
 *.py[cod]
 *$py.class
@@ -10,7 +10,7 @@ __pycache__/
 dist/
 build/
 
-# Local Python environments.
+
 _metroid_bread_venv/
 **/_metroid_bread_venv/
 _metroid_dread_venv/
@@ -18,7 +18,7 @@ _metroid_dread_venv/
 **/.venv/
 venv/
 
-# The Hub installs npm and Electron files locally.
+
 node_modules/
 **/node_modules/
 dread-client-app/node_modules/
@@ -28,10 +28,11 @@ dread-client-app/release/
 dread-client-app/.vite/
 .vite/
 .cache/
+.logic-editor-backups/
 
-# Store portable Node and Python in Archipelago's custom_worlds folder.
-# Do not put them in this world folder.
-# Including them added about 7,000 files and over 80 MB.
+
+
+
 custom_worlds/
 **/_metroid_bread_runtime/
 **/_metroid_dread_runtime/
@@ -39,14 +40,14 @@ custom_worlds/
 **/tools/python-*/
 *.pdb
 
-# Local settings, logs, and output files.
+
 *.log
 logs/
 output/
 dread_client_ui_config.json
 dread_direct_patch_config.json
 
-# Editor and operating system files.
+
 .DS_Store
 Thumbs.db
 .idea/
@@ -54,15 +55,16 @@ Thumbs.db
 *.swp
 *~
 
-# Ignore large files that local builds recreate.
-# Keep icons.bctex and the PNG files in assets.
-/docs
 
-# Local tests are not included in the apworld.
+
+/docs
+/logic-editor
+/tests
+
 /test/
 docs/CAUSE_OF_DEATH_MATRIX.md
 
-# Ignore ExeFS backups; keep the live subsdk9 file.
+
 exlaunch/deploy/subsdk9.bak*
 exlaunch/deploy/*.bak*
 **/subsdk9.bak*

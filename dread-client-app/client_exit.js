@@ -5,7 +5,7 @@ function formatPythonCmd(launcher) {
   return [launcher.cmd, ...(launcher.prefixArgs || [])].filter(Boolean).join(" ");
 }
 
-/* Help users find Python 3.11 through 3.13. */
+
 function pythonMissingError() {
   return (
     "No usable Python 3.11–3.13 found for the Hub client.\n" +
@@ -30,7 +30,7 @@ function explainClientExit(code, stderrBuf) {
   if (/partially initialized module 'Options'/i.test(blob)) {
     return "Options.py import clash — Archipelago root / PYTHONPATH is wrong.";
   }
-  // Detect ModuleUpdate waiting for console input that the Hub cannot provide.
+
   if (/pkg_resources not found/i.test(blob)) {
     return (
       "Client blocked on missing pkg_resources (setuptools).\n" +
@@ -52,7 +52,7 @@ function explainClientExit(code, stderrBuf) {
     );
   }
 
-  // Report missing client packages before unrelated AP world imports.
+
   const worldScanNoise = new Set([
     "bsdiff4",
     "zilliandomizer",
@@ -79,7 +79,7 @@ function explainClientExit(code, stderrBuf) {
     );
   }
 
-  // Missing Python exit codes: py.exe uses 103; pymanager uses 0xA0000006.
+
   const pyMissing =
     unsigned === 0xa0000006 ||
     unsigned === 103 ||

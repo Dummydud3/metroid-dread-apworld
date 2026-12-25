@@ -37,8 +37,8 @@ class OptionError(ValueError):
 class Visibility(enum.IntFlag):
     none = 0b0000
     template = 0b0001
-    simple_ui = 0b0010  # show option in simple menus, such as player-options
-    complex_ui = 0b0100  # show option in complex menus, such as weighted-options
+    simple_ui = 0b0010
+    complex_ui = 0b0100
     spoiler = 0b1000
     all = 0b1111
 
@@ -47,7 +47,7 @@ class AssembleOptions(abc.ABCMeta):
     def __new__(mcs, name, bases, attrs):
         options = attrs["options"] = {}
         name_lookup = attrs["name_lookup"] = {}
-        # merge parent class options
+
         for base in bases:
             if getattr(base, "options", None):
                 options.update(base.options)
@@ -60,18 +60,18 @@ class AssembleOptions(abc.ABCMeta):
 
         attrs["name_lookup"].update({option_id: name for name, option_id in new_options.items()})
         options.update(new_options)
-        # apply aliases, without name_lookup
+
         aliases = attrs["aliases"] = {name[6:].lower(): option_id for name, option_id in attrs.items() if
                                       name.startswith("alias_")}
 
         assert (
-            name in {"Option", "VerifyKeys"} or  # base abstract classes don't need default
+            name in {"Option", "VerifyKeys"} or
             "default" in attrs or
             any(hasattr(base, "default") for base in bases)
         ), f"Option class {name} needs default value"
         assert "random" not in aliases, "Choice option 'random' cannot be manually assigned."
 
-        # auto-alias Off and On being parsed as True and False
+
         if "off" in options:
             options["false"] = options["off"]
         if "on" in options:
@@ -80,9 +80,9 @@ class AssembleOptions(abc.ABCMeta):
         options.update(aliases)
 
         if "verify" not in attrs:
-            # not overridden by class -> look up bases
+
             verifiers = [f for f in (getattr(base, "verify", None) for base in bases) if f]
-            if len(verifiers) > 1:  # verify multiple bases/mixins
+            if len(verifiers) > 1:
                 def verify(self, *args, **kwargs) -> None:
                     for f in verifiers:
                         f(self, *args, **kwargs)
@@ -91,7 +91,7 @@ class AssembleOptions(abc.ABCMeta):
             else:
                 assert verifiers, "class Option is supposed to implement def verify"
 
-        # auto-validate schema on __init__
+
         if "schema" in attrs.keys():
 
             if "__init__" in attrs:
@@ -105,7 +105,7 @@ class AssembleOptions(abc.ABCMeta):
 
                 attrs["__init__"] = validate_decorator(attrs["__init__"])
             else:
-                # construct an __init__ that calls parent __init__
+
 
                 cls = super(AssembleOptions, mcs).__new__(mcs, name, bases, attrs)
 
@@ -124,14 +124,14 @@ T = typing.TypeVar('T')
 
 class Option(typing.Generic[T], metaclass=AssembleOptions):
     value: T
-    default: typing.ClassVar[typing.Any]  # something that __init__ will be able to convert to the correct type
+    default: typing.ClassVar[typing.Any]
     visibility = Visibility.all
 
-    # convert option_name_long into Name Long as display_name, otherwise name_long is the result.
-    # Handled in get_option_name()
+
+
     auto_display_name = False
 
-    # can be weighted between selections
+
     supports_weighting = True
 
     rich_text_doc: typing.Optional[bool] = None
@@ -151,9 +151,9 @@ class Option(typing.Generic[T], metaclass=AssembleOptions):
     .. _reStructuredText: https://docutils.sourceforge.io/rst.html
     """
 
-    # filled by AssembleOptions:
+
     name_lookup: typing.ClassVar[typing.Dict[T, str]]  # type: ignore
-    # https://github.com/python/typing/discussions/1460 the reason for this type: ignore
+
     options: typing.ClassVar[typing.Dict[str, int]]
     aliases: typing.ClassVar[typing.Dict[str, int]]
 
@@ -236,12 +236,12 @@ class FreeText(Option[str]):
 class NumericOption(Option[int], numbers.Integral, abc.ABC):
     default = 0
 
-    # note: some of the `typing.Any`` here is a result of unresolved issue in python standards
-    # `int` is not a `numbers.Integral` according to the official typestubs
-    # (even though isinstance(5, numbers.Integral) == True)
-    # https://github.com/python/typing/issues/272
-    # https://github.com/python/mypy/issues/3186
-    # https://github.com/microsoft/pyright/issues/1575
+
+
+
+
+
+
 
     def __eq__(self, other: typing.Any) -> bool:
         if isinstance(other, NumericOption):
@@ -409,7 +409,7 @@ class Toggle(NumericOption):
     default = 0
 
     def __init__(self, value: int):
-        # if user puts in an invalid value, make it valid
+
         value = int(bool(value))
         self.value = value
 
@@ -433,7 +433,7 @@ class Toggle(NumericOption):
     def get_option_name(cls, value):
         return ["No", "Yes"][int(value)]
 
-    __hash__ = Option.__hash__  # see https://docs.python.org/3/reference/datamodel.html#object.__hash__
+    __hash__ = Option.__hash__
 
 
 class DefaultOnToggle(Toggle):
@@ -518,7 +518,7 @@ class Choice(NumericOption):
             other = self.options[other]
         return super(Choice, self).__ge__(other)
 
-    __hash__ = Option.__hash__  # see https://docs.python.org/3/reference/datamodel.html#object.__hash__
+    __hash__ = Option.__hash__
 
 
 class TextChoice(Choice):
@@ -538,7 +538,7 @@ class TextChoice(Choice):
 
     @classmethod
     def from_text(cls, text: str) -> TextChoice:
-        if text.lower() == "random":  # chooses a random defined option but won't use any free text options
+        if text.lower() == "random":
             return cls(random.choice(list(cls.name_lookup)))
         for option_name, value in cls.options.items():
             if option_name.lower() == text.lower():
@@ -591,7 +591,7 @@ class PlandoBosses(TextChoice, metaclass=BossMeta):
 
     @classmethod
     def from_text(cls, text: str):
-        # set all of our text to lower case for name checking
+
         text = text.lower()
         if text == "random":
             return cls(random.choice(list(cls.options.values())))
@@ -600,14 +600,14 @@ class PlandoBosses(TextChoice, metaclass=BossMeta):
                 return cls(value)
         options = text.split(";")
 
-        # since plando exists in the option verify the plando values given are valid
+
         cls.validate_plando_bosses(options)
         return cls.get_shuffle_mode(options)
 
     @classmethod
     def get_shuffle_mode(cls, option_list: typing.List[str]):
-        # find out what mode of boss shuffle we should use for placing bosses after plando
-        # and add as a string to look nice in the spoiler
+
+
         if "random" in option_list:
             shuffle = random.choice(list(cls.options))
             option_list.remove("random")
@@ -621,7 +621,7 @@ class PlandoBosses(TextChoice, metaclass=BossMeta):
             else:
                 if cls.duplicate_bosses and len(option_list) == 1:
                     if cls.valid_boss_name(option_list[0]):
-                        # this doesn't exist in this class but it's a forced option for classes where this is called
+
                         options = option_list[0] + ";singularity"
                     else:
                         options = option_list[0] + f";{cls.name_lookup[cls.default]}"
@@ -635,7 +635,7 @@ class PlandoBosses(TextChoice, metaclass=BossMeta):
         used_locations = []
         used_bosses = []
         for option in options:
-            # check if a shuffle mode was provided in the incorrect location
+
             if option == "random" or option in cls.options:
                 if option != options[-1]:
                     raise ValueError(f"{option} option must be at the end of the boss_shuffle options!")
@@ -677,7 +677,7 @@ class PlandoBosses(TextChoice, metaclass=BossMeta):
             return
         from BaseClasses import PlandoOptions
         if not (PlandoOptions.bosses & plando_options):
-            # plando is disabled but plando options were given so pull the option and change it to an int
+
             option = self.value.split(";")[-1]
             self.value = self.options[option]
             logging.warning(f"The plando bosses module is turned off, so {self.name_lookup[self.value].title()} "
@@ -716,17 +716,17 @@ class Range(NumericOption):
                 and hasattr(cls, "default") \
                 and cls.default != 0 \
                 and text in ("true", "false"):
-            # these are the conditions where "true" and "false" make sense
+
             if text == "true":
                 return cls.from_any(cls.default)
-            # "false"
+
             return cls(0)
 
         try:
             num = int(text)
         except ValueError:
-            # text is not a number
-            # Handle conditionally acceptable values here rather than in the f-string
+
+
             default = ""
             truefalse = ""
             if hasattr(cls, "default"):
@@ -797,9 +797,9 @@ class Range(NumericOption):
 
         Expects `lower <= end` and `0.0 <= tri <= 1.0`. The result of other inputs is undefined.
         """
-        # Use the continuous range [lower, end + 1) to produce an integer result in [lower, end].
-        # random.triangular is actually [a, b] and not [a, b), so there is a very small chance of getting exactly b even
-        # when a != b, so ensure the result is never more than `end`.
+
+
+
         return min(end, math.floor(random.triangular(0.0, 1.0, tri) * (end - lower + 1) + lower))
 
 
@@ -815,7 +815,7 @@ class NamedRange(Range):
             raise Exception(f"{value} is higher than maximum {self.range_end} for option {self.__class__.__name__} " +
                             f"and is also not one of the supported named special values: {self.special_range_names}")
 
-        # See docstring
+
         for key in self.special_range_names:
             if key != key.lower():
                 raise Exception(f"{self.__class__.__name__} has an invalid special_range_names key: {key}. "
@@ -840,7 +840,7 @@ class FreezeValidKeys(AssembleOptions):
 
 class VerifyKeys(metaclass=FreezeValidKeys):
     valid_keys: typing.Iterable = []
-    _valid_keys: frozenset  # gets created by AssembleOptions from valid_keys
+    _valid_keys: frozenset
     valid_keys_casefold: bool = False
     convert_name_groups: bool = False
     verify_item_name: bool = False
@@ -864,7 +864,7 @@ class VerifyKeys(metaclass=FreezeValidKeys):
         except OptionError as validation_error:
             raise OptionError(f"Player {player_name} has invalid option keys:\n{validation_error}")
         if self.convert_name_groups and self.verify_item_name:
-            new_value = type(self.value)()  # empty container of whatever value is
+            new_value = type(self.value)()
             for item_name in self.value:
                 new_value |= world.item_name_groups.get(item_name, {item_name})
             self.value = new_value
@@ -918,7 +918,7 @@ class OptionDict(Option[typing.Dict[str, typing.Any]], VerifyKeys, typing.Mappin
     def __len__(self) -> int:
         return len(self.value)
 
-    # __getitem__ fallback fails for Counters, so we define this explicitly
+
     def __contains__(self, item) -> bool:
         return item in self.value
 
@@ -958,16 +958,16 @@ class ItemDict(OptionCounter):
     min = 0
 
     def __init__(self, value: dict[str, int]) -> None:
-        # Backwards compatibility: Cull 0s to make "in" checks behave the same as when this wasn't a OptionCounter
+
         value = {item_name: amount for item_name, amount in value.items() if amount != 0}
 
         super(ItemDict, self).__init__(value)
 
 
 class OptionList(Option[typing.List[typing.Any]], VerifyKeys):
-    # Supports duplicate entries and ordering.
-    # If only unique entries are needed and input order of elements does not matter, OptionSet should be used instead.
-    # Not a docstring so it doesn't get grabbed by the options system.
+
+
+
 
     default = ()
     supports_weighting = False
@@ -1048,7 +1048,7 @@ class PlandoTexts(Option[typing.List[PlandoText]], VerifyKeys):
     def verify(self, world: typing.Type[World], player_name: str, plando_options: "PlandoOptions") -> None:
         from BaseClasses import PlandoOptions
         if self.value and not (PlandoOptions.texts & plando_options):
-            # plando is disabled but plando options were given so overwrite the options
+
             self.value = []
             logging.warning(f"The plando texts module is turned off, "
                             f"so text for {player_name} will be ignored.")
@@ -1141,7 +1141,7 @@ class PlandoConnection(typing.NamedTuple):
 
     entrance: str
     exit: str
-    direction: typing.Literal["entrance", "exit", "both"]  # TODO: convert Direction to StrEnum once 3.10 is dropped
+    direction: typing.Literal["entrance", "exit", "both"]
     percentage: int = 100
 
 
@@ -1252,7 +1252,7 @@ class PlandoConnections(Option[typing.List[PlandoConnection]], metaclass=Connect
     def verify(self, world: typing.Type[World], player_name: str, plando_options: "PlandoOptions") -> None:
         from BaseClasses import PlandoOptions
         if self.value and not (PlandoOptions.connections & plando_options):
-            # plando is disabled but plando options were given so overwrite the options
+
             self.value = []
             logging.warning(f"The plando connections module is turned off, "
                             f"so connections for {player_name} will be ignored.")
@@ -1568,7 +1568,7 @@ class PlandoItems(Option[typing.List[PlandoItem]]):
                     count = item.get("count", False)
                     items = item.get("items", [])
                     if not items:
-                        items = item.get("item", None)  # explicitly throw an error here if not present
+                        items = item.get("item", None)
                         if not items:
                             raise OptionError("You must specify at least one item to place items with plando.")
                         count = 1
@@ -1608,14 +1608,14 @@ class PlandoItems(Option[typing.List[PlandoItem]]):
             return
         from BaseClasses import PlandoOptions
         if not (PlandoOptions.items & plando_options):
-            # plando is disabled but plando options were given so overwrite the options
+
             self.value = []
             logging.warning(f"The plando items module is turned off, "
                             f"so items for {player_name} will be ignored.")
         else:
-            # filter down item groups
+
             for plando in self.value:
-                # confirm a valid count
+
                 if isinstance(plando.count, dict):
                     if "min" in plando.count and "max" in plando.count:
                         if plando.count["min"] > plando.count["max"]:
@@ -1637,7 +1637,7 @@ class PlandoItems(Option[typing.List[PlandoItem]]):
                                 for key in random.choices(filtered_items, k=value):
                                     plando.items[key] = plando.items.get(key, 0) + 1
                 else:
-                    assert isinstance(plando.items, list)  # pycharm can't figure out the hinting without the hint
+                    assert isinstance(plando.items, list)
                     for item in items_copy:
                         if item in world.item_name_groups:
                             plando.items.remove(item)
@@ -1645,7 +1645,7 @@ class PlandoItems(Option[typing.List[PlandoItem]]):
 
     @classmethod
     def get_option_name(cls, value: list[PlandoItem]) -> str:
-        return ", ".join(["(%s: %s)" % (item.items, item.locations) for item in value])  #TODO: see what a better way to display would be
+        return ", ".join(["(%s: %s)" % (item.items, item.locations) for item in value])
 
     def __getitem__(self, index: typing.SupportsIndex) -> PlandoItem:
         return self.value.__getitem__(index)
@@ -1713,11 +1713,11 @@ def get_option_groups(world: typing.Type[World], visibility_level: Visibility = 
 
     ordered_groups = {group.name: group.options for group in world.web.option_groups}
 
-    # add a default option group for uncategorized options to get thrown into
+
     if "Game Options" not in ordered_groups:
         grouped_options = set(option for group in ordered_groups.values() for option in group)
         ungrouped_options = [option for option in option_to_name if option not in grouped_options]
-        # only add the game options group if we have ungrouped options
+
         if ungrouped_options:
             ordered_groups = {**{"Game Options": ungrouped_options}, **ordered_groups}
 
@@ -1745,7 +1745,7 @@ def generate_yaml_templates(target_folder: typing.Union[str, "pathlib.Path"], ge
 
     os.makedirs(target_folder, exist_ok=True)
 
-    # clean out old
+
     for file in os.listdir(target_folder):
         full_path = os.path.join(target_folder, file)
         if os.path.isfile(full_path) and full_path.endswith(".yaml"):
@@ -1774,7 +1774,7 @@ def generate_yaml_templates(target_folder: typing.Union[str, "pathlib.Path"], ge
         return data, notes
 
     def yaml_dump_scalar(scalar) -> str:
-        # yaml dump may add end of document marker and newlines.
+
         return yaml.dump(scalar).replace("...\n", "").strip()
 
     with open(local_path("data", "options.yaml")) as f:
