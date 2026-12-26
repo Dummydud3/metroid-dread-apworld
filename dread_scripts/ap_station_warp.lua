@@ -1,9 +1,3 @@
-
-
-
-
-
-
 ApStationWarp = ApStationWarp or {
   did_install = false,
   visited = {},
@@ -13,32 +7,17 @@ ApStationWarp = ApStationWarp or {
   b_was = false,
   y_was = false,
 
-  block_marker = false,
   seen_start = nil,
   seen_scenario = nil,
-  did_probe = false,
   level_id = "c10_samus",
-  snap_radius = 1500,
-
-  lock_radius = 800,
-
-  view_ptr_off = 0x38,
-  view_xy_off = 0x560,
 }
-
-ApStationWarp.snap_radius = 1500
-ApStationWarp.lock_radius = 800
-ApStationWarp.block_marker = false
-ApStationWarp.view_ptr_off = 0x38
-ApStationWarp.view_xy_off = 0x560
 
 local BB_KEY = "AP_VisitedStations"
 local BB_USED_PREFIX = "AP_StationUsed_"
 local MSG_KEY = "GUI_AP_STATION_WARP"
 local HIGHLIGHT_LABEL = "IngameMenuRoot.mapmenucomposition.CLabelHighlightIcons"
 local HIGHLIGHT_HINT = "#GUI_MAPMENU_LABEL_HIGHLIGHT_ICONS"
-
-local WARP_HINT = string.char(0xe1, 0xa0, 0x83) .. " WARP TO HERE"
+local WARP_HINT = "#GUI_AP_STATION_WARP_HINT"
 local POPUP_INPUT_LOCK = "ApStationWarpPopup"
 
 
@@ -48,18 +27,6 @@ local KIND_NOUN = {
   nav = "network station",
 }
 
-local REGION_SCENARIO = {
-  ARTARIA = "s010_cave",
-  CATARIS = "s020_magma",
-  DAIRON = "s030_baselab",
-  BURENIA = "s040_aqua",
-  GHAVORAN = "s050_forest",
-  ELUN = "s060_quarantine",
-  FERENIA = "s070_basesanc",
-  HANUBIA = "s080_shipyard",
-  ITORASH = "s090_skybase",
-}
-
 local SAVE_PLATFORM_CHARCLASSES = {
   weightactivatedplatform_save = true,
   weightactivatedplatform_access = true,
@@ -67,41 +34,42 @@ local SAVE_PLATFORM_CHARCLASSES = {
 }
 
 
+-- Scenario, station kind, map icon actor, spawn platform, region, area.
 local CATALOG = {
-  { "s010_cave", "map", "PRP_CV_MapStation001", "PRP_CV_MapStation001_WeightPlate", -13150, -2100, "Artaria", "Map Station" },
-  { "s010_cave", "nav", "PRP_CV_AccessPoint001", "PRP_CV_AccessPoint001_WeightPlate", 7850, -7400, "Artaria", "Navigation Station South" },
-  { "s010_cave", "nav", "PRP_CV_AccessPoint002", "PRP_CV_AccessPoint002_WeightPlate", 11850, 2600, "Artaria", "Navigation Station North" },
-  { "s010_cave", "save", "PRP_CV_SaveStation001", "PRP_CV_SaveStation001_WeightPlate", 11850, -1900, "Artaria", "Save Station South" },
-  { "s010_cave", "save", "PRP_CV_SaveStation002", "PRP_CV_SaveStation002_WeightPlate", 23850, 1300, "Artaria", "Save Station East" },
-  { "s010_cave", "save", "PRP_CV_SaveStation003", "PRP_CV_SaveStation003_WeightPlate", -13150, 1100, "Artaria", "Save Station West" },
-  { "s010_cave", "save", "PRP_CV_SaveStation004", "PRP_CV_SaveStation004_WeightPlate", 1750, 7300, "Artaria", "Save Station North" },
-  { "s020_magma", "map", "maproom", "maproom_platform", -1650, 2100, "Cataris", "Map Station" },
-  { "s020_magma", "nav", "accesspoint", "accesspoint_platform", 7450, -5900, "Cataris", "Navigation Station Southeast" },
-  { "s020_magma", "nav", "accesspoint_000", "accesspoint_platform_000", -13450, 4800, "Cataris", "Navigation Station Northwest" },
-  { "s020_magma", "save", "savestation_000", "savestation_000_platform", -19450, -600, "Cataris", "Save Station West" },
-  { "s020_magma", "save", "savestation_001", "savestation_001_platform", 7450, 2900, "Cataris", "Save Station East" },
-  { "s030_baselab", "map", "maproom_000", "maproom_000_platform", -8950, 6700, "Dairon", "Map Station" },
-  { "s030_baselab", "nav", "accesspoint_000", "accesspoint_000_platform", 50, -1300, "Dairon", "Navigation Station South" },
-  { "s030_baselab", "nav", "accesspoint_001", "accesspoint_001_platform", 4050, 6300, "Dairon", "Navigation Station North" },
-  { "s030_baselab", "save", "savestation_000", "savestation_000_platform", 15050, 4700, "Dairon", "Save Station East" },
-  { "s030_baselab", "save", "savestation_001", "savestation_001_platform", -17950, -800, "Dairon", "Save Station West" },
-  { "s040_aqua", "map", "maproom", "maproom_platform", -3950, 6700, "Burenia", "Map Station" },
-  { "s040_aqua", "nav", "accesspoint_000", "accesspoint_000_platform", -3950, 4900, "Burenia", "Navigation Station North" },
-  { "s040_aqua", "nav", "accesspoint_001", "accesspoint_001_platform", 10050, -8000, "Burenia", "Navigation Station South" },
-  { "s040_aqua", "save", "savestation_000", "savestation_000_platform", -5950, -700, "Burenia", "Save Station Middle" },
-  { "s040_aqua", "save", "savestation_001", "savestation_001_platform", -7950, -8100, "Burenia", "Save Station South" },
-  { "s040_aqua", "save", "savestation_002", "savestation_002_platform", 4650, 11600, "Burenia", "Save Station North" },
-  { "s050_forest", "map", "maproom", "maproom_platform", -1950, 700, "Ghavoran", "Map Station" },
-  { "s050_forest", "nav", "accesspoint_000", "accesspoint_000_platform", -3950, -2000, "Ghavoran", "Navigation Station" },
-  { "s050_forest", "save", "savestation", "weightactivatedplatform_save", 8050, 3700, "Ghavoran", "Save Station East" },
-  { "s050_forest", "save", "savestation_000", "savestation_000_platform", 3050, -300, "Ghavoran", "Save Station Center" },
-  { "s060_quarantine", "save", "savestation", "weightactivatedplatform_save", -10650, 600, "Elun", "Save Station" },
-  { "s070_basesanc", "map", "maproom", "maproom_platform", 2550, -3700, "Ferenia", "Map Station" },
-  { "s070_basesanc", "nav", "accesspoint_000", "accesspoint_000_platform", -11450, 700, "Ferenia", "Navigation Station" },
-  { "s070_basesanc", "save", "savestation_000", "savestation_000_platform", 1550, 5500, "Ferenia", "Save Station North" },
-  { "s070_basesanc", "save", "savestation_001", "savestation_001_platform", 5550, -1200, "Ferenia", "Save Station Southeast" },
-  { "s080_shipyard", "nav", "accesspoint_000", "weightactivatedplatform_access_000", 550, -1000, "Hanubia", "Navigation Station" },
-  { "s090_skybase", "save", "savestation_000", "savestation_000_platform", 2450, -4500, "Itorash", "Save Station" },
+  { "s010_cave", "map", "PRP_CV_MapStation001", "PRP_CV_MapStation001_WeightPlate", "Artaria", "Map Station" },
+  { "s010_cave", "nav", "PRP_CV_AccessPoint001", "PRP_CV_AccessPoint001_WeightPlate", "Artaria", "Navigation Station South" },
+  { "s010_cave", "nav", "PRP_CV_AccessPoint002", "PRP_CV_AccessPoint002_WeightPlate", "Artaria", "Navigation Station North" },
+  { "s010_cave", "save", "PRP_CV_SaveStation001", "PRP_CV_SaveStation001_WeightPlate", "Artaria", "Save Station South" },
+  { "s010_cave", "save", "PRP_CV_SaveStation002", "PRP_CV_SaveStation002_WeightPlate", "Artaria", "Save Station East" },
+  { "s010_cave", "save", "PRP_CV_SaveStation003", "PRP_CV_SaveStation003_WeightPlate", "Artaria", "Save Station West" },
+  { "s010_cave", "save", "PRP_CV_SaveStation004", "PRP_CV_SaveStation004_WeightPlate", "Artaria", "Save Station North" },
+  { "s020_magma", "map", "maproom", "maproom_platform", "Cataris", "Map Station" },
+  { "s020_magma", "nav", "accesspoint", "accesspoint_platform", "Cataris", "Navigation Station Southeast" },
+  { "s020_magma", "nav", "accesspoint_000", "accesspoint_platform_000", "Cataris", "Navigation Station Northwest" },
+  { "s020_magma", "save", "savestation_000", "savestation_000_platform", "Cataris", "Save Station West" },
+  { "s020_magma", "save", "savestation_001", "savestation_001_platform", "Cataris", "Save Station East" },
+  { "s030_baselab", "map", "maproom_000", "maproom_000_platform", "Dairon", "Map Station" },
+  { "s030_baselab", "nav", "accesspoint_000", "accesspoint_000_platform", "Dairon", "Navigation Station South" },
+  { "s030_baselab", "nav", "accesspoint_001", "accesspoint_001_platform", "Dairon", "Navigation Station North" },
+  { "s030_baselab", "save", "savestation_000", "savestation_000_platform", "Dairon", "Save Station East" },
+  { "s030_baselab", "save", "savestation_001", "savestation_001_platform", "Dairon", "Save Station West" },
+  { "s040_aqua", "map", "maproom", "maproom_platform", "Burenia", "Map Station" },
+  { "s040_aqua", "nav", "accesspoint_000", "accesspoint_000_platform", "Burenia", "Navigation Station North" },
+  { "s040_aqua", "nav", "accesspoint_001", "accesspoint_001_platform", "Burenia", "Navigation Station South" },
+  { "s040_aqua", "save", "savestation_000", "savestation_000_platform", "Burenia", "Save Station Middle" },
+  { "s040_aqua", "save", "savestation_001", "savestation_001_platform", "Burenia", "Save Station South" },
+  { "s040_aqua", "save", "savestation_002", "savestation_002_platform", "Burenia", "Save Station North" },
+  { "s050_forest", "map", "maproom", "maproom_platform", "Ghavoran", "Map Station" },
+  { "s050_forest", "nav", "accesspoint_000", "accesspoint_000_platform", "Ghavoran", "Navigation Station" },
+  { "s050_forest", "save", "savestation", "weightactivatedplatform_save", "Ghavoran", "Save Station East" },
+  { "s050_forest", "save", "savestation_000", "savestation_000_platform", "Ghavoran", "Save Station Center" },
+  { "s060_quarantine", "save", "savestation", "weightactivatedplatform_save", "Elun", "Save Station" },
+  { "s070_basesanc", "map", "maproom", "maproom_platform", "Ferenia", "Map Station" },
+  { "s070_basesanc", "nav", "accesspoint_000", "accesspoint_000_platform", "Ferenia", "Navigation Station" },
+  { "s070_basesanc", "save", "savestation_000", "savestation_000_platform", "Ferenia", "Save Station North" },
+  { "s070_basesanc", "save", "savestation_001", "savestation_001_platform", "Ferenia", "Save Station Southeast" },
+  { "s080_shipyard", "nav", "accesspoint_000", "weightactivatedplatform_access_000", "Hanubia", "Navigation Station" },
+  { "s090_skybase", "save", "savestation_000", "savestation_000_platform", "Itorash", "Save Station" },
 }
 
 local function log(msg)
@@ -116,10 +84,8 @@ local function entry_from_row(row)
     kind = row[2],
     usable = row[3],
     plate = row[4],
-    x = row[5],
-    y = row[6],
-    region = row[7],
-    area = row[8],
+    region = row[5],
+    area = row[6],
   }
 end
 
@@ -509,7 +475,6 @@ function ApStationWarp.WarpTo(entry)
   ApStationWarp._depart_ticks = 0
   ApStationWarp._hold_map = 0
   ApStationWarp._b_lock_ticks = 0
-  ApStationWarp.block_marker = false
   set_popup_input_blocked(false)
   if GUI and GUI.FlushInput then
     pcall(GUI.FlushInput)
@@ -687,23 +652,14 @@ function ApStationWarp.FinishWarp()
   ApStationWarp.seen_scenario = nil
   log(string.format("warp %s / %s / %s", entry.scenario, entry.plate, entry.area))
   local ok, err = pcall(Game.LoadScenario, ApStationWarp.level_id, entry.scenario, entry.plate, "", 1)
+  -- The native check matches the request Dread just queued, before arrival.
+  if ok and err ~= false and OdrMap and OdrMap.SuppressStationFanfare then
+    pcall(OdrMap.SuppressStationFanfare, entry.scenario, entry.plate)
+  end
   if not ok then
     ApStationWarp._warp_transition = false
     log("LoadScenario failed: " .. tostring(err))
   end
-end
-
-local function find_child(root, name)
-  if root == nil then
-    return nil
-  end
-  local ok, child = pcall(function()
-    return root:FindChild(name)
-  end)
-  if ok then
-    return child
-  end
-  return nil
 end
 
 local function text_of(obj)
@@ -736,304 +692,26 @@ local function update_warp_hint(show_warp)
   end
   local visible = flag_on(label, "Visible")
   local current = visible and text_of(label) or nil
+  local showing_warp = current == WARP_HINT or (current ~= nil and current == ApStationWarp._warp_hint_text)
   if show_warp then
-    if visible and current ~= WARP_HINT and (current ~= nil or original == nil) then
+    if visible and not showing_warp and (current ~= nil or original == nil) then
       if pcall(GUI.SetLabelText, label, WARP_HINT) then
-        ApStationWarp._highlight_hint = current or HIGHLIGHT_HINT
+        -- A getter may return the resolved text. Restore the key so the original
+        -- button and translated caption also come from the text bank.
+        ApStationWarp._highlight_hint = current and current:sub(1, 1) == "#" and current or HIGHLIGHT_HINT
+        ApStationWarp._warp_hint_text = text_of(label)
       end
     end
     return
   end
 
-  if current == nil or current == WARP_HINT then
+  if current == nil or showing_warp then
     if not pcall(GUI.SetLabelText, label, original) then
       return
     end
   end
   ApStationWarp._highlight_hint = nil
-end
-
-local function kind_from_label(text)
-  if type(text) ~= "string" then
-    return nil
-  end
-  local upper = string.upper(text)
-  if string.find(upper, "NAVIGATION STATION", 1, true)
-    or string.find(upper, "NETWORK STATION", 1, true)
-    or string.find(upper, "ACCESS POINT", 1, true)
-    or string.find(upper, "MAP_ICON_ACCESS_POINT", 1, true) then
-    return "nav"
-  end
-  if string.find(upper, "MAP STATION", 1, true) or string.find(upper, "MAP_ICON_MAP_ROOM", 1, true) then
-    return "map"
-  end
-  if string.find(upper, "SAVE STATION", 1, true) or string.find(upper, "MAP_ICON_SAVE_ROOM", 1, true) then
-    return "save"
-  end
-  return nil
-end
-
-local function scenario_from_header(text)
-  if type(text) ~= "string" then
-    return nil
-  end
-  local upper = string.upper(text)
-  for name, scenario in pairs(REGION_SCENARIO) do
-    if string.find(upper, name, 1, true) then
-      return scenario
-    end
-  end
-  return nil
-end
-
-local function xy_of(value)
-  if value == nil then
-    return nil, nil
-  end
-  if type(value) == "number" then
-    return nil, nil
-  end
-  if type(value) == "string" then
-    local xs, ys = string.match(value, "([%-%.%d]+)%s+([%-%.%d]+)")
-    return tonumber(xs), tonumber(ys)
-  end
-  if type(value) == "table" then
-    local x = tonumber(value.x or value.X or value[1])
-    local y = tonumber(value.y or value.Y or value[2])
-    return x, y
-  end
-  local x, y
-  local okx, xv = pcall(function() return value.x end)
-  local oky, yv = pcall(function() return value.y end)
-  if not okx then
-    okx, xv = pcall(function() return value.X end)
-  end
-  if not oky then
-    oky, yv = pcall(function() return value.Y end)
-  end
-  if okx then x = tonumber(xv) end
-  if oky then y = tonumber(yv) end
-  return x, y
-end
-
-local function read_prop(obj, name)
-  if obj == nil then
-    return nil
-  end
-  local ok, value = pcall(function() return obj[name] end)
-  if ok and value ~= nil then
-    return value
-  end
-  if GUI and GUI.GetProp then
-    local ok2, value2 = pcall(GUI.GetProp, obj, name)
-    if ok2 and value2 ~= nil then
-      return value2
-    end
-  end
-  return nil
-end
-
-local function world_xy(x, y)
-  if type(x) ~= "number" or type(y) ~= "number" then
-    return nil, nil
-  end
-  if x ~= x or y ~= y then
-    return nil, nil
-  end
-  if math.abs(x) > 80000 or math.abs(y) > 80000 then
-    return nil, nil
-  end
-  if math.abs(x) < 1 and math.abs(y) < 1 then
-    return nil, nil
-  end
-  return x, y
-end
-
-local function read_view_at(ptr_off, xy_off)
-  if not (OdrMap and OdrMap.ReadU64 and OdrMap.ReadFloatsAbs and Game and Game.GetMinimapManager) then
-    return nil, nil
-  end
-  local ok, mgr = pcall(Game.GetMinimapManager)
-  if not ok or mgr == nil then
-    return nil, nil
-  end
-  local hex = OdrMap.ReadU64(mgr, ptr_off)
-  if type(hex) ~= "string" then
-    return nil, nil
-  end
-  local rows = OdrMap.ReadFloatsAbs(hex, xy_off, 2)
-  if type(rows) ~= "table" then
-    return nil, nil
-  end
-  return world_xy(rows[1], rows[2])
-end
-
-local function player_xy()
-  local ok, player = pcall(Game.GetPlayer)
-  if not ok or player == nil or player.vPos == nil then
-    return nil, nil
-  end
-  local pos = player.vPos
-  local old = debug.getmetatable(pos)
-  local mt = debug.getregistry()["base::math::CVector3D"]
-  if mt == nil then
-    return nil, nil
-  end
-  debug.setmetatable(pos, mt)
-  local x, y = pos.x, pos.y
-  debug.setmetatable(pos, old)
-  return tonumber(x), tonumber(y)
-end
-
-
-
-local function discover_view()
-  if not (OdrMap and OdrMap.ReadU64 and OdrMap.ReadFloatsAbs) then
-    return false
-  end
-  local px, py = player_xy()
-  if px == nil or py == nil then
-    return false
-  end
-  local ok, mgr = pcall(Game.GetMinimapManager)
-  if not ok or mgr == nil then
-    return false
-  end
-  for ptr_off = 0, 0x180, 8 do
-    local hex = OdrMap.ReadU64(mgr, ptr_off)
-    if type(hex) == "string" then
-      local n = tonumber(hex, 16) or 0
-      if n >= 0x2100000000 and n < 0x2300000000 and (n % 8) == 0 then
-        for start = 0, 0x600, 0x200 do
-          local rows = OdrMap.ReadFloatsAbs(hex, start, 128)
-          if type(rows) == "table" then
-            for i = 1, #rows - 1 do
-              local x, y = rows[i], rows[i + 1]
-              if type(x) == "number" and type(y) == "number"
-                and math.abs(x - px) < 250 and math.abs(y - py) < 250 then
-                ApStationWarp.view_ptr_off = ptr_off
-                ApStationWarp.view_xy_off = start + (i - 1) * 4
-                log(string.format(
-                  "cursor mgr+0x%X +0x%X",
-                  ptr_off,
-                  ApStationWarp.view_xy_off
-                ))
-                return true
-              end
-            end
-          end
-        end
-      end
-    end
-  end
-  return false
-end
-
-local function read_gui_point(path, ptr_off, xy_off)
-  local obj = display_object(path)
-  if obj == nil or not (OdrMap and OdrMap.ReadU64 and OdrMap.ReadFloatsAbs) then
-    return nil, nil
-  end
-  local hex = OdrMap.ReadU64(obj, ptr_off)
-  if type(hex) ~= "string" then
-    return nil, nil
-  end
-  local rows = OdrMap.ReadFloatsAbs(hex, xy_off, 2)
-  if type(rows) ~= "table" then
-    return nil, nil
-  end
-  return world_xy(rows[1], rows[2])
-end
-
-
-
-
-
-local function view_points()
-  local points = {}
-  local function add(x, y)
-    if x ~= nil and y ~= nil then
-      points[#points + 1] = { x, y }
-    end
-  end
-  add(read_view_at(ApStationWarp.view_ptr_off or 0x38, ApStationWarp.view_xy_off or 0x560))
-  add(read_gui_point("IngameMenuRoot.mapmenucomposition", 0x10, 0x4C0))
-  return points
-end
-
-local function view_xy()
-  local points = view_points()
-  if points[1] == nil then
-    return nil, nil, nil
-  end
-  return points[1][1], points[1][2], "mgr"
-end
-
-local function shown_scenario(header_text)
-  local from_header = scenario_from_header(header_text)
-  if from_header then
-    return from_header, true
-  end
-  if minimap then
-    if type(minimap.sCurrentScenarioID) == "string" and minimap.sCurrentScenarioID ~= "" then
-      return minimap.sCurrentScenarioID, false
-    end
-    if type(minimap.sTargetScenarioID) == "string" and minimap.sTargetScenarioID ~= "" then
-      return minimap.sTargetScenarioID, false
-    end
-  end
-  return current_scenario(), false
-end
-
-
-
-
-
-local function nearest_locked(scenario, x, y)
-  if not scenario or x == nil or y == nil then
-    return nil, nil
-  end
-  if ApStationWarp.Reach() == "local" then
-    local cur = current_scenario()
-    if type(cur) ~= "string" or cur == "" or scenario ~= cur then
-      return nil, nil
-    end
-  end
-  local best = nil
-  local best_d = nil
-  local radius = ApStationWarp.lock_radius or 800
-  local limit = radius * radius
-  for _, entry in ipairs(ApStationWarp.stations or {}) do
-    if entry.scenario == scenario then
-      local dx = entry.x - x
-      local dy = entry.y - y
-      local d2 = dx * dx + dy * dy
-      if d2 <= limit and (best_d == nil or d2 < best_d) then
-        best = entry
-        best_d = d2
-      end
-    end
-  end
-  if best == nil or best_d == nil or not ApStationWarp.ReachAllows(best) then
-    return nil, nil
-  end
-  return best, math.sqrt(best_d)
-end
-
-local MARKER_DIALOG = "IngameMenuRoot.mapmenucomposition.custommarkercomposition"
-
-local function marker_dialog()
-  return display_object(MARKER_DIALOG)
-end
-
-
-
-
-function ApStationWarp.BlockMarkerOpen()
-  local dlg = marker_dialog()
-  if dlg and GUI and GUI.SetProperties then
-    pcall(GUI.SetProperties, dlg, { Enabled = false, Visible = false })
-  end
+  ApStationWarp._warp_hint_text = nil
 end
 
 local function play_ui_sound(name)
@@ -1446,258 +1124,21 @@ local function open_prompt(entry)
   ))
 end
 
-local function child_text(root, ...)
-  local obj = root
-  for i = 1, select("#", ...) do
-    obj = find_child(obj, select(i, ...))
-    if obj == nil then
-      return nil
-    end
-  end
-  return text_of(obj)
-end
-
-local function probe_once(inspector, header, scenario, x, y, source)
-  ApStationWarp.probe_tries = (ApStationWarp.probe_tries or 0) + 1
-  local useful = (type(inspector) == "string" and inspector ~= "") or x ~= nil
-  if not useful and ApStationWarp.probe_tries < 45 then
-    return
-  end
-  if ApStationWarp.did_probe then
-    return
-  end
-  ApStationWarp.did_probe = true
-  log(string.format(
-    "probe label=%q header=%q scenario=%s view=%s,%s via=%s",
-    tostring(inspector),
-    tostring(header),
-    tostring(scenario),
-    tostring(x),
-    tostring(y),
-    tostring(source)
-  ))
-end
-
-function ApStationWarp.TryRemoveMarker(arg)
-  if arg == nil or arg == ApStationWarp._box or arg == ApStationWarp._box_panel then
-    return
-  end
-  if type(arg) ~= "table" and type(arg) ~= "userdata" then
-    return
-  end
-  for _, name in ipairs({ "Remove", "Delete" }) do
-    local ok, fn = pcall(function()
-      return arg[name]
-    end)
-    if ok and type(fn) == "function" then
-      pcall(fn, arg)
-    end
-  end
-end
-
-local function marker_point(arg)
-  local x, y = xy_of(arg)
-  local wx, wy = world_xy(x, y)
-  if wx ~= nil then
-    return wx, wy
-  end
-  if type(arg) ~= "table" then
-    return nil, nil
-  end
-  for _, key in ipairs({ "vPos", "pos", "position", "vPosition" }) do
-    local child = arg[key]
-    if child ~= nil then
-      x, y = xy_of(child)
-      wx, wy = world_xy(x, y)
-      if wx ~= nil then
-        return wx, wy
-      end
-    end
-  end
-  return nil, nil
-end
-
-local function inspector_label()
-  local root = map_root()
-  if root == nil then
+local function highlighted_station()
+  if not OdrMap or type(OdrMap.GetHighlightedMapIcon) ~= "function" then
     return nil
   end
-  local content = find_child(root, "Content")
-  local inspector = find_child(content, "Inspector")
-  local label = find_child(inspector, "Inspector-Label")
-  if label == nil or not flag_on(label, "Visible") then
+  local ok, supported, scenario, actor = pcall(OdrMap.GetHighlightedMapIcon)
+  if not ok or supported ~= true or type(scenario) ~= "string" or type(actor) ~= "string" then
     return nil
   end
-  return text_of(label)
-end
-
-local function header_scenario()
-  local root = map_root()
-  if root == nil then
-    return nil
+  -- The index also holds spawn platforms for tracking visits. Only the
+  -- highlighted map actor in the displayed region is a warp selection.
+  local entry = ApStationWarp.by_actor[scenario .. "|" .. actor]
+  if entry and entry.usable == actor and ApStationWarp.ReachAllows(entry) then
+    return entry
   end
-  return scenario_from_header(child_text(root, "Content", "Header-C-Label"))
-end
-
-local function plain_label(text)
-  if type(text) ~= "string" then
-    return nil
-  end
-  local plain = string.gsub(text, "{c%d+}", "")
-  if plain == "" then
-    return nil
-  end
-  return plain
-end
-
-local function longest_area_matches(text, scenario)
-  local upper = string.upper(plain_label(text) or "")
-  if upper == "" then
-    return {}
-  end
-  local best_len = 0
-  local matches = {}
-  for _, entry in ipairs(ApStationWarp.stations or {}) do
-    if scenario == nil or entry.scenario == scenario then
-      local area = string.upper(entry.area or "")
-      if area ~= "" and string.find(upper, area, 1, true) and #area >= best_len then
-        if #area > best_len then
-          matches = {}
-          best_len = #area
-        end
-        matches[#matches + 1] = entry
-      end
-    end
-  end
-  return matches
-end
-
-
-
-local function entry_from_inspector()
-  local text = inspector_label()
-  text = plain_label(text)
-  if text == nil then
-    return nil, nil
-  end
-  local scenario = header_scenario() or current_scenario()
-  local matches = longest_area_matches(text, scenario)
-  if #matches == 0 and scenario ~= nil then
-    matches = longest_area_matches(text, nil)
-  end
-  local kind = kind_from_label(text)
-  if #matches == 0 and kind ~= nil then
-    for _, entry in ipairs(ApStationWarp.stations or {}) do
-      if entry.kind == kind and (scenario == nil or entry.scenario == scenario) then
-        matches[#matches + 1] = entry
-      end
-    end
-  end
-  if #matches == 1 then
-    if not ApStationWarp.ReachAllows(matches[1]) then
-      return nil, nil
-    end
-    return matches[1], 0
-  end
-  if #matches == 0 then
-    return nil, nil
-  end
-  local points = view_points()
-  local px, py = nil, nil
-  if points[1] ~= nil then
-    px, py = points[1][1], points[1][2]
-  end
-  if px == nil then
-    return nil, nil
-  end
-  local best, best_d = nil, nil
-  for i = 1, #matches do
-    local entry = matches[i]
-    local dx = entry.x - px
-    local dy = entry.y - py
-    local d2 = dx * dx + dy * dy
-    if best_d == nil or d2 < best_d then
-      best = entry
-      best_d = d2
-    end
-  end
-  if best == nil or best_d == nil or not ApStationWarp.ReachAllows(best) then
-    return nil, nil
-  end
-  return best, math.sqrt(best_d)
-end
-
-local function hovered_station()
-  local labeled, label_dist = entry_from_inspector()
-  if labeled ~= nil then
-    local points = view_points()
-    local x, y = nil, nil
-    if points[1] ~= nil then
-      x, y = points[1][1], points[1][2]
-    end
-    return labeled, label_dist, x, y
-  end
-  local scenario = header_scenario() or current_scenario()
-  local points = view_points()
-  for i = 1, #points do
-    local entry, dist = nearest_locked(scenario, points[i][1], points[i][2])
-    if entry ~= nil then
-      return entry, dist, points[i][1], points[i][2]
-    end
-  end
-  local x, y = nil, nil
-  if points[1] ~= nil then
-    x, y = points[1][1], points[1][2]
-  end
-  return nil, nil, x, y
-end
-
-function ApStationWarp.OnMarkerCreated(arg)
-  if not ApStationWarp.IsEnabled() then
-    return
-  end
-  if not ApStationWarp._logged_marker then
-    ApStationWarp._logged_marker = true
-    local extra = ""
-    if type(arg) == "table" then
-      local keys = {}
-      local ok_pairs = pcall(function()
-        for key, _ in pairs(arg) do
-          keys[#keys + 1] = tostring(key)
-          if #keys >= 8 then
-            break
-          end
-        end
-      end)
-      if ok_pairs then
-        extra = " keys=" .. table.concat(keys, ",")
-      end
-    elseif type(arg) == "number" or type(arg) == "string" then
-      extra = " v=" .. tostring(arg)
-    end
-    log("marker " .. type(arg) .. extra)
-  end
-  if not ApStationWarp.block_marker then
-    return
-  end
-  pcall(ApStationWarp.TryRemoveMarker, arg)
-  pcall(ApStationWarp.BlockMarkerOpen)
-  if ApStationWarp.prompt_open then
-    return
-  end
-  local entry, dist, x, y = hovered_station()
-  if entry == nil then
-    local scenario = current_scenario()
-    x, y = marker_point(arg)
-    entry, dist = nearest_locked(scenario, x, y)
-  end
-  if entry == nil then
-    return
-  end
-
-  ApStationWarp.a_was = true
-  log(string.format("marker-hover %s dist=%.0f", tostring(entry.area), dist or -1))
-  open_prompt(entry)
+  return nil
 end
 
 function ApStationWarp.Tick()
@@ -1766,7 +1207,6 @@ function ApStationWarp.Tick()
       ApStationWarp.a_was = false
       ApStationWarp.b_was = false
       ApStationWarp.y_was = false
-      ApStationWarp._lock = nil
       ApStationWarp._status = "map-closed"
       return
     end
@@ -1788,29 +1228,17 @@ function ApStationWarp.Tick()
       ApStationWarp.ForceHideNativePopup()
     end
   end
-  if ApStationWarp.block_marker then
-    pcall(ApStationWarp.BlockMarkerOpen)
-  end
   local box = ApStationWarp._box
   if not ApStationWarp.prompt_open and box and (object_enabled(box.root) or object_enabled(box.main)) then
     ApStationWarp.HideBox()
   end
-  local entry, dist, x, y
+  local entry
   if not ApStationWarp.prompt_open and ApStationWarp._anim == nil then
-    entry, dist, x, y = hovered_station()
-    update_warp_hint(entry ~= nil and entry.kind == "save" and ApStationWarp.OfferWarp(entry))
+    entry = highlighted_station()
+    update_warp_hint(entry ~= nil and ApStationWarp.OfferWarp(entry))
   end
+  ApStationWarp._status = entry and ("highlight " .. entry.usable) or "map-open"
   local mask = pad_mask()
-  ApStationWarp._pad = mask
-  ApStationWarp._lock = entry and entry.area or nil
-  ApStationWarp._status = string.format(
-    "view %s %s pad=%s lock=%s",
-    tostring(x),
-    tostring(y),
-    tostring(mask),
-    tostring(entry and entry.area or "-")
-  )
-
   local a_down = btest(mask, 1) or inputs("A")
   local b_down = btest(mask, 2) or inputs("B")
 
@@ -1872,15 +1300,12 @@ function ApStationWarp.Tick()
   if not map_visible or not y_pressed or entry == nil then
     if y_pressed and map_visible then
       ApStationWarp._status = "y-idle"
-      log(string.format("Y detected, no station lock (label=%s, map=%s, cursor=%s/%s, pad=%s)",
-        tostring(inspector_label()), tostring(header_scenario()), tostring(x), tostring(y), tostring(mask)))
     end
     return
   end
   if GUI and GUI.FlushInput then
     pcall(GUI.FlushInput)
   end
-  log(string.format("hover %s dist=%.0f", tostring(entry.area), dist or -1))
   ApStationWarp._status = "prompt " .. tostring(entry.area)
   open_prompt(entry)
 end
@@ -1903,7 +1328,6 @@ function ApStationWarp.Install()
 
   if ApStationWarp.did_install then
     pcall(ApStationWarp.SyncSpawn)
-    pcall(ApStationWarp.HookMarker)
     if not ApStationWarp._gui_bound and Game and Game.AddGUISF then
       ApStationWarp._gui_bound = true
       Game.AddGUISF(0, "ApStationWarp.GuiTick", "")
@@ -1972,23 +1396,8 @@ function ApStationWarp.Install()
     end
   end
 
-  pcall(ApStationWarp.HookMarker)
   pcall(ApStationWarp.SyncSpawn)
-  log("Install complete (pause map Y on a locked Save/Map/Network station)")
-end
-
-function ApStationWarp.HookMarker()
-  if type(guicallbacks) ~= "table" or ApStationWarp._marker_hooked then
-    return
-  end
-  ApStationWarp._marker_hooked = true
-  local prev = guicallbacks.OnMinimapCustomMarkCreated
-  guicallbacks.OnMinimapCustomMarkCreated = function(arg)
-    pcall(ApStationWarp.OnMarkerCreated, arg)
-    if type(prev) == "function" then
-      return prev(arg)
-    end
-  end
+  log("Install complete (pause map Y on a highlighted station)")
 end
 
 if ApStationWarp.IsEnabled() and not ApStationWarp._gui_bound and Game and Game.AddGUISF then
@@ -1997,8 +1406,4 @@ if ApStationWarp.IsEnabled() and not ApStationWarp._gui_bound and Game and Game.
   end
   ApStationWarp._gui_bound = true
   Game.AddGUISF(0, "ApStationWarp.GuiTick", "")
-end
-
-if ApStationWarp.IsEnabled() then
-  pcall(ApStationWarp.HookMarker)
 end

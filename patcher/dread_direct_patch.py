@@ -1178,6 +1178,8 @@ STATION_WARP_MSG_TEXT = "Warp to this station?"
 
 STATION_WARP_OK_KEY = "GUI_AP_STATION_OK"
 STATION_WARP_OK_TEXT = "\u1800 OK"
+STATION_WARP_HINT_KEY = "GUI_AP_STATION_WARP_HINT"
+STATION_WARP_HINT_TEXT = "\u1803 WARP TO HERE"
 _AP_STATION_WARP_MARKER = "-- AP_STATION_WARP"
 _AP_STATION_WARP_END = "-- AP_STATION_WARP_END"
 _AP_STATION_WARP_FLAG_MARKER = "-- AP_STATION_WARP_FLAG"
@@ -1234,8 +1236,9 @@ def _strip_inclusive_markers(text: str, start: str, end: str) -> str:
 
 
 def _write_station_warp_localization(romfs: Path) -> int:
-    """Add the confirm-dialogue string. LaunchMessage looks this key up in the bank."""
+    """Add the station dialogue and map hint to each installed text bank."""
     try:
+        from mercury_engine_data_structures.formats.toc import Toc
         from mercury_engine_data_structures.formats.txt import Txt
         from mercury_engine_data_structures.game_check import Game
     except ImportError as exc:
@@ -1247,6 +1250,14 @@ def _write_station_warp_localization(romfs: Path) -> int:
         log(f"[WARN] station warp text skipped; missing {loc_dir}")
         return 0
 
+    strings = {
+        STATION_WARP_MSG_KEY: STATION_WARP_MSG_TEXT,
+        STATION_WARP_OK_KEY: STATION_WARP_OK_TEXT,
+        STATION_WARP_HINT_KEY: STATION_WARP_HINT_TEXT,
+    }
+    toc_path = romfs / Toc.system_files_name()
+    toc = Toc.parse(toc_path.read_bytes(), target_game=Game.DREAD) if toc_path.is_file() else None
+    toc_changed = False
     writes = 0
     for name in _STATION_WARP_LOCALES:
         path = loc_dir / name
@@ -1257,18 +1268,19 @@ def _write_station_warp_localization(romfs: Path) -> int:
         except Exception as exc:
             log(f"[WARN] station warp text skipped {name}: {exc}")
             continue
-        changed = False
-        if txt.strings.get(STATION_WARP_MSG_KEY) != STATION_WARP_MSG_TEXT:
-            txt.strings[STATION_WARP_MSG_KEY] = STATION_WARP_MSG_TEXT
-            changed = True
-        if txt.strings.get(STATION_WARP_OK_KEY) != STATION_WARP_OK_TEXT:
-            txt.strings[STATION_WARP_OK_KEY] = STATION_WARP_OK_TEXT
-            changed = True
-        if not changed:
-            continue
-        path.write_bytes(txt.build())
-        writes += 1
-    log(f"[OK] station warp dialogue string written to {writes} localization file(s)")
+        if any(txt.strings.get(key) != value for key, value in strings.items()):
+            txt.strings.update(strings)
+            path.write_bytes(txt.build())
+            writes += 1
+        asset = f"system/localization/{name}"
+        size = path.stat().st_size
+        if toc is not None and toc.get_size_for(asset) != size:
+            toc.add_file(asset, size)
+            toc_changed = True
+    if toc_changed:
+        toc.add_file(Toc.system_files_name(), len(toc.build()))
+        toc_path.write_bytes(toc.build())
+    log(f"[OK] station warp dialogue and hint written to {writes} localization file(s)")
     return writes
 
 

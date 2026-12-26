@@ -20,7 +20,7 @@ logs/
 .vite/
 .cache/
 **/.logic-editor-backups/
-logic-editor/test/
+/logic-editor/
 
 
 _metroid_bread_venv/

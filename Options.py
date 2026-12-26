@@ -60,7 +60,7 @@ class MovementTricks(TrickDifficulty):
 
 
 class CombatTricks(TrickDifficulty):
-    """If enabled, the player may be expected to defeat enemies and bosses with fewer items and less hea..."""
+    """If enabled, the player may be expected to defeat enemies and bosses with fewer items and less health than normal"""
     display_name = "Combat"
     default = 1
 
@@ -106,7 +106,7 @@ class WallJumpTricks(TrickDifficulty):
 
 
 class HeatColdRuns(TrickDifficulty):
-    """You can run through heat and cold rooms without a suit. It depends on your health how long you ca..."""
+    """You can run through heat and cold rooms without a suit. It depends on your health how long you can last through the heat."""
     display_name = "Heat/Cold Runs"
 
 
@@ -116,12 +116,12 @@ class ReverseGrappleBlock(Toggle):
 
 
 class DamageBoost(TrickDifficulty):
-    """Most enemies will knock you away when Samus gets damaged. This can be used to get momentum over l..."""
+    """Most enemies will knock you away when Samus gets damaged. This can be used to get momentum over long gaps."""
     display_name = "Damage Boost"
 
 
 class StandOnFrozenEnemy(TrickDifficulty):
-    """After you receive the ice missiles you'll be able to freeze some enemies in place allowing you to..."""
+    """After you receive the ice missiles you'll be able to freeze some enemies in place allowing you to stand on top of them."""
     display_name = "Stand on Frozen Enemy"
 
 
@@ -131,7 +131,7 @@ class GrappleMovement(TrickDifficulty):
 
 
 class CrossBombSkip(TrickDifficulty):
-    """There are sets of crumble blocks that you must use Cross Bomb to roll across. All can be skipped..."""
+    """"""
     display_name = "Cross Bomb Skip"
 
 
@@ -151,12 +151,12 @@ class DiffusionAbuse(TrickDifficulty):
 
 
 class FlashShiftSkip(TrickDifficulty):
-    """With certain items or movement techniques, the Shutter Platforms can be bypassed without Flash Sh..."""
+    """With certain items or movement techniques, the Shutter Platforms can be bypassed without Flash Shift."""
     display_name = "Flash Shift Skip"
 
 
 class DiagonalBombJump(TrickDifficulty):
-    """A special kind of bomb jump where you gain diagonal momentum from bombs that explode slightly to..."""
+    """A special kind of bomb jump where you gain diagonal momentum from bombs that explode slightly to the left or right."""
     display_name = "Diagonal Bomb Jump"
 
 
@@ -176,7 +176,7 @@ class FloorClip(TrickDifficulty):
 
 
 class ClimbSlopedSurfaces(TrickDifficulty):
-    """It is possible to gain height on sloped surfaces with good movement (free-aim, Flash Shift, Spin..."""
+    """It is possible to gain height on sloped surfaces with good movement (free-aim, Flash Shift, Spin Boost, etc.)"""
     display_name = "Climb Sloped Surfaces"
 
 
@@ -236,10 +236,7 @@ class DoorLockRando(Choice):
 
 
 class RandovaniaDoorRando(Toggle):
-    """Compatibility switch: enables the unified pre-fill door randomizer.
-
-    The former post-fill algorithm has been retired. Both switches now use
-    the same physical-door assignments before Archipelago places items.
+    """
     """
     display_name = "Randovania Door Rando Algorithm"
     default = 0
@@ -256,7 +253,7 @@ class DoorsToChange(OptionSet):
 
 
 class ChangeDoorsTo(OptionSet):
-    """Allowed replacement locks. Older presets are restricted to their selected basic locks."""
+    """Allowed replacement locks"""
     display_name = "Change Doors To"
     valid_keys = sorted(DEFAULT_CHANGE_DOORS_TO)
     default = frozenset(DEFAULT_CHANGE_DOORS_TO)
@@ -365,8 +362,7 @@ class NerfPowerBombs(Toggle):
 
 class SkipItemPopups(Toggle):
     """Skip the item-get dialogue. The item is granted immediately and its
-    collection line is queued on the bottom-right received-item bar (YAML
-    ``skip_item_popups``). Off: the normal acquisition popup still plays.
+    collection line is queued on the bottom-right received-item bar.
     """
     display_name = "Skip Item Acquisition Popups"
 
@@ -379,33 +375,15 @@ class DisabledLights(OptionSet):
 
 
 class StationMapWarp(Toggle):
-    """Master switch for pause-map station warps (YAML ``station_map_warp``).
-
-    On the pause map, A still navigates the world map and places markers.
-    Y on a locked Save, Map, or Network station opens the warp prompt instead
-    of cycling icon highlights, and only while that map page is actually open
-    (Enabled and Visible). Y during gameplay does nothing. Y off a station
-    still highlights icons. Which stations Y can target is set by Pause Map
-    Warp Requirement and Pause Map Warp Reach. Off: the prompt is not in the
-    game. Existing yamls that only set this option keep warping; the new
-    options are not required.
+    """Enables warping to stations from the Pause Menu. Select your desired station with the map cursor and Press Y. Confirm to warp.
     """
     display_name = "Pause Map Station Warp"
     default = 0
 
 
 class StationWarpRequirement(Choice):
-    """Which locked stations Y may warp to when Pause Map Station Warp is on.
-
-    Visited (default, current behavior): only a Save, Map, or Network station
-    you have already used. An unused station shows "You haven't saved here
-    yet" and A closes that notice. It does not warp.
-    Visible: any station icon the pause-map cursor has locked, including one
-    you have not used, when the catalog has a spawn point for it. A confirms
-    that warp and B cancels. An unused station with no spawn still shows the
-    unused notice instead of loading a bad target.
-    Y only opens a prompt while the pause map is open. Ignored while Pause
-    Map Station Warp is off.
+    """Changes the condition at which you can warp. Visible means any station on your map can be warped to.
+     Visited means you can only warp to stations you've previously visited.
     """
     display_name = "Pause Map Warp Requirement"
     option_visible = 0
@@ -414,19 +392,8 @@ class StationWarpRequirement(Choice):
 
 
 class StationWarpReach(Choice):
-    """Which regions Y may warp to when Pause Map Station Warp is on.
-
-    The pause-map lock already follows the region named in the map header, and
-    that header can be a region other than the one Samus is standing in. A
-    warp loads the catalog station's own scenario and start point. That is
-    global, so the default stays global and existing seeds do not shrink to
-    the current region.
-    Local: only a station in the scenario you are currently in. A station in
-    another region is ignored even when the cursor distance matches it.
-    Global: any Save, Map, or Network station in the game, still limited by
-    Pause Map Warp Requirement.
-    Y only opens a prompt while the pause map is open. Ignored while Pause
-    Map Station Warp is off.
+    """Option to restrict how far you can warp. Global allows you to warp to any station across regions. 
+    Local restricts you to only warp between stations in the region you are currently in.
     """
     display_name = "Pause Map Warp Reach"
     option_local = 0
@@ -435,7 +402,7 @@ class StationWarpReach(Choice):
 
 
 class XStartsReleased(Toggle):
-    """Start with X parasites already released (Elun / freeroam flavor)."""
+    """Start with X parasites already released."""
     display_name = "X Starts Released"
 
 
@@ -484,7 +451,7 @@ class PowerBombTankAmmo(Range):
 
 
 class VanillaFlashShiftBehaviour(DefaultOnToggle):
-    """When enabled, the pool contains a single **Flash Shift** item that grants the"""
+    """When enabled, a single flash shift item unlocks the ability and grants a set amount of charges."""
     display_name = "Vanilla Flash Shift Behaviour"
 
 

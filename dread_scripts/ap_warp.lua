@@ -193,6 +193,12 @@ function ApWarp.WarpTo(entry, label)
     log("LoadScenario failed: " .. tostring(err))
     return false
   end
+  -- The last checkpoint can also be the saved station's platform.
+  local station = ApWarp.last_save
+  if err ~= false and station and station.scenario == entry.scenario and station.start == entry.start
+    and OdrMap and OdrMap.SuppressStationFanfare then
+    pcall(OdrMap.SuppressStationFanfare, entry.scenario, entry.start)
+  end
   return true
 end
 

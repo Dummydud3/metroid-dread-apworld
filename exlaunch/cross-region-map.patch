@@ -8,36 +8,41 @@
  #include <cstdarg>
  #include <cstdio>
  #include <cstring>
-@@ -98,6 +99,12 @@
+@@ -98,6 +99,13 @@
  	/** CMinimapManager* at gameRoot+off. 1.0.0=0x2318; 2.1.0=0x2228 (GetMinimapManager). */
  	static ptrdiff_t kMinimapManagerFromGame = 0x2318;
  	static constexpr ptrdiff_t kGridFromManager = 0x118;
-+	// 1.0.0: the manager changes the selected ID when browsing the world map.
++	// The manager changes the selected ID when browsing the world map.
 +	// The grid records its own ID when its cells are rebuilt for that selection.
 +	static constexpr ptrdiff_t kSelectedScenarioFromManager = 0x110;
 +	static constexpr ptrdiff_t kGridOrigin = 0xd63bc0;
 +	static constexpr ptrdiff_t kGridScenario = 0xd63bc8;
 +	static bool gLoadedGridScenarioSupported = false;
++	static bool gHighlightedMapIconSupported = false;
  
  	// Bright VisitBounds (flag=6 via 0xe3b1b0): hard-faulted under AP multi-area paint.
  	// Keep disabled. Vanilla never passes flag=6 into 0xe3b1b0.
-@@ -524,7 +531,10 @@
+@@ -524,7 +532,14 @@
  		return 1;
  	}
  
 +	static int GetLoadedGridScenario(lua_State* L);
++	static int SuppressStationFanfare(lua_State* L);
++	static int GetHighlightedMapIcon(lua_State* L);
 +
  	static const luaL_Reg luaLibrary[] = {
 +		{"GetLoadedGridScenario", GetLoadedGridScenario},
++		{"GetHighlightedMapIcon", GetHighlightedMapIcon},
++		{"SuppressStationFanfare", SuppressStationFanfare},
  		{"ShowUnvisited", ShowUnvisited},
  		{"VisitBounds", VisitBounds},
  		{"VisitBoundsSafe", VisitBoundsSafe},
-@@ -636,6 +646,98 @@
+@@ -636,6 +651,220 @@
  		return GetMinimapManagerNative();
  	}
  
 +	static const char* LoadedGridScenario(void* manager) {
-+		if (!gLoadedGridScenarioSupported || manager == nullptr) {
++		if (manager == nullptr) {
 +			return nullptr;
 +		}
 +		const auto address = reinterpret_cast<uintptr_t>(manager);
@@ -61,13 +66,135 @@
 +	}
 +
 +	static int GetLoadedGridScenario(lua_State* L) {
-+		const char* name = LoadedGridScenario(GetMinimapManagerFromLua(L));
++		const char* name = gLoadedGridScenarioSupported ? LoadedGridScenario(GetMinimapManagerFromLua(L)) : nullptr;
 +		if (name == nullptr) {
 +			lua_pushnil(L);
 +		} else {
 +			lua_pushstring(L, name);
 +		}
 +		return 1;
++	}
++
++	static uintptr_t ReadMappedPointer(uintptr_t address) {
++		if (address == 0 || !RangeReadable(address, sizeof(uintptr_t))) {
++			return 0;
++		}
++		return *reinterpret_cast<const uintptr_t*>(address);
++	}
++
++	// Game.LoadScenario queues the request synchronously. Only the matching AP
++	// request may skip one station's MAINMENU branch. A new request supersedes it
++	// even if the previous destination never ran its station arrival handler.
++	static bool gStationHooksReady = false;
++	static bool gQuietStationArrival = false;
++
++	HOOK_DEFINE_INLINE(BeginScenarioRequest) {
++		static void Callback(exl::hook::InlineCtx*) {
++			gQuietStationArrival = false;
++		}
++	};
++
++	HOOK_DEFINE_INLINE(StationArrival) {
++		static void Callback(exl::hook::InlineCtx* ctx) {
++			if (gQuietStationArrival) {
++				gQuietStationArrival = false;
++				// TBZ W0, #0 takes Dread's ordinary in-game arrival path, including
++				// its existing fade and station cleanup. Leave the game mode alone.
++				ctx->W[0] = 0;
++			}
++		}
++	};
++
++	static void InstallStationArrivalHooks(bool is210) {
++		const auto request = is210 ? 0xdf28d0 : 0xdb886c;
++		const auto access = is210 ? 0xa6ec20 : 0xa6c320;
++		const auto map = is210 ? 0xa875cc : 0xa84ccc;
++		const auto save = is210 ? 0xa8a2b8 : 0xa879b8;
++		// Check the request prologue and all three comparison/branch pairs
++		// before installing anything. Leave an unfamiliar executable untouched.
++		const auto matches = [](ptrdiff_t offset, u32 first, u32 second) {
++			const auto* code = reinterpret_cast<const u32*>(exl::util::modules::GetTargetOffset(offset));
++			return code[0] == first && code[1] == second;
++		};
++		if (!matches(request, 0xd10683ff, 0xfd009be8) ||
++			!matches(access - 4, is210 ? 0x97d84149 : 0x97d84ae9, 0x360006c0) ||
++			!matches(map - 4, is210 ? 0x97d7dede : 0x97d7e87e, 0x360006c0) ||
++			!matches(save - 4, is210 ? 0x97d7d3a3 : 0x97d7dd43, 0x36000840)) {
++			DebugLog("[OdrMap] Station fanfare hooks skipped: unexpected game instructions");
++			return;
++		}
++		BeginScenarioRequest::InstallAtOffset(request);
++		StationArrival::InstallAtOffset(access);
++		StationArrival::InstallAtOffset(map);
++		StationArrival::InstallAtOffset(save);
++		gStationHooksReady = true;
++	}
++
++	static bool RequestStringMatches(uintptr_t field, const char* expected) {
++		if (expected == nullptr || *expected == '\0') {
++			return false;
++		}
++		const auto chars = ReadMappedPointer(field);
++		const size_t bytes = std::strlen(expected) + 1;
++		return chars && RangeReadable(chars, bytes) &&
++			std::memcmp(reinterpret_cast<const char*>(chars), expected, bytes) == 0;
++	}
++
++	static int SuppressStationFanfare(lua_State* L) {
++		gQuietStationArrival = false;
++		if (gStationHooksReady && gOffsets && gOffsets->GameRootIndirect) {
++			const auto holder = ReadMappedPointer(exl::util::modules::GetTargetOffset(gOffsets->GameRootIndirect));
++			const auto game = holder ? ReadMappedPointer(holder) : 0;
++			// SLoadScenarioRequest at +0x4a0. Its queued bit and both strings
++			// are populated before the Lua binding returns on both versions.
++			gQuietStationArrival = game && RangeReadable(game + 0x4a0, 1) &&
++				*reinterpret_cast<const u8*>(game + 0x4a0) == 1 &&
++				RequestStringMatches(game + 0x4e8, lua_tostring(L, 1)) &&
++				RequestStringMatches(game + 0x518, lua_tostring(L, 2));
++		}
++		lua_pushboolean(L, gQuietStationArrival);
++		return 1;
++	}
++
++	// The map inspector uses the same controller layout in 1.0.0 and 2.1.0.
++	// See inspector update 0xb3d05c / 0xb43b30 and its caller 0xb4033c / 0xb46e10.
++	static int GetHighlightedMapIcon(lua_State* L) {
++		lua_pushboolean(L, gHighlightedMapIconSupported);
++		if (!gHighlightedMapIconSupported) {
++			return 1;
++		}
++		static constexpr ptrdiff_t kMenuControllerRef = 0xd63f40;
++		static constexpr ptrdiff_t kWeakRefObject = 0x10;
++		static constexpr ptrdiff_t kHighlightedIcon = 0x4a8;
++		// OpenMenuArea/OpenMenuGlobal use the active state (0xb3e010 / 0xb44ae4).
++		// Controller +0x6f0 only holds a transition target and can be stale on open.
++		static constexpr ptrdiff_t kActiveMenuState = 0x928;
++		static constexpr ptrdiff_t kMenuStateId = 0x10;
++		static constexpr int kAreaMapPage = 1;
++		static constexpr size_t kMaxActorName = 96;
++
++		void* manager = GetMinimapManager(L);
++		const char* scenario = LoadedGridScenario(manager);
++		if (scenario == nullptr) {
++			return 1;
++		}
++		const auto controllerRef = ReadMappedPointer(reinterpret_cast<uintptr_t>(manager) + kMenuControllerRef);
++		const auto controller = controllerRef != 0 ? ReadMappedPointer(controllerRef + kWeakRefObject) : 0;
++		const auto state = controller != 0 ? ReadMappedPointer(controller + kActiveMenuState) : 0;
++		if (state == 0 || !RangeReadable(state + kMenuStateId, sizeof(int)) ||
++			*reinterpret_cast<const int*>(state + kMenuStateId) != kAreaMapPage) {
++			return 1;
++		}
++		const auto icon = ReadMappedPointer(controller + kHighlightedIcon);
++		const auto chars = icon != 0 ? ReadMappedPointer(icon + kStrInstanceChars) : 0;
++		const auto* actor = reinterpret_cast<const char*>(chars);
++		if (actor == nullptr || !RangeReadable(chars, kMaxActorName) ||
++			actor[0] == '\0' || std::memchr(actor, '\0', kMaxActorName) == nullptr) {
++			return 1;
++		}
++		lua_pushstring(L, scenario);
++		lua_pushstring(L, actor);
++		return 3;
 +	}
 +
 +	// 1.0.0 retail path used when the minimap publishes MINIMAP:AreaBox[scenario].
@@ -131,18 +258,22 @@
  	enum class IconDefReason : int {
  		Ready = 0,
  		MgrNil,
-@@ -965,6 +1067,10 @@
+@@ -965,6 +1194,14 @@
  	nn::oe::DisplayVersion dispVer;
  	nn::oe::GetDisplayVersion(&dispVer);
  	const bool is210 = std::strcmp(dispVer.displayVersion, "2.1.0") == 0;
 +	gLoadedGridScenarioSupported = std::strcmp(dispVer.displayVersion, "1.0.0") == 0;
++	gHighlightedMapIconSupported = gLoadedGridScenarioSupported || is210;
++	if (gLoadedGridScenarioSupported || is210) {
++		InstallStationArrivalHooks(is210);
++	}
 +	if (gLoadedGridScenarioSupported) {
 +		RefreshWorldMapTile::InstallAtOffset(0xb1b9c0);
 +	}
  	if (is210) {
  		kAabbGetBounds = 0xe7af58;
  		kAabbContainsPoint = 0xe7af7c;
-@@ -1019,6 +1125,8 @@
+@@ -1019,6 +1256,8 @@
  
  void odr::map::InstallLuaLibrary(lua_State* L) {
  	luaL_register(L, "OdrMap", luaLibrary);
@@ -151,7 +282,7 @@
  
  	lua_pushboolean(L, 1);
  	lua_setfield(L, -2, "HasShowUnvisited");
-@@ -1043,9 +1151,10 @@
+@@ -1043,9 +1282,10 @@
  	lua_pushboolean(L, 1);
  	lua_setfield(L, -2, "HasSetIconGlobal");
  
@@ -164,7 +295,7 @@
  
  	lua_pushboolean(L, 1);
  	lua_setfield(L, -2, "HasReadObjectFloat");
-@@ -1204,6 +1313,37 @@
+@@ -1204,6 +1444,37 @@
  	}
  	if (y2 < y1) {
  		std::swap(y1, y2);
@@ -202,7 +333,7 @@
  	}
  
  	// Stack adjusted-vtable → known AABB methods (no BSS 0x1cd04d0 read).
-@@ -1428,38 +1568,59 @@
+@@ -1428,38 +1699,59 @@
  }
  
  int odr::map::UnlockWorldRegion(lua_State* L) {
@@ -296,16 +427,17 @@
  int odr::map::IsVisitWriterReady(lua_State* L) {
 --- a/source/program/map_hooks.hpp
 +++ b/source/program/map_hooks.hpp
-@@ -23,7 +23,7 @@
+@@ -23,7 +23,8 @@
  	 *   OdrMap.SetIconGlobal(iconId, bool)             -- bIsGlobal (world-map visibility)
  	 *   OdrMap.IconDefStatus()                         -- human-readable icon-def readiness
  	 *   OdrMap.SetCellsVisited(scenario, cellIndexList) -- stub
 -	 *   OdrMap.UnlockWorldRegion(scenario[, x1,y1,x2,y2]) -- AreaBox unlock stub
 +	 *   OdrMap.UnlockWorldRegion(scenario, x1,y1,x2,y2)   -- 1.0.0 world-map unlock
++	 *   OdrMap.SuppressStationFanfare(scenario, plate) -- one queued station warp
  	 *
  	 * Dim fill (1.0.0): native AABB apply 0xe3b1b0 with flag=4 — matches all vanilla
  	 * call sites. Game.SetMinimapRegionVisible expects a map-region ENTITY name and
-@@ -34,9 +34,8 @@
+@@ -34,9 +35,8 @@
  	 * ContainsPoint@0xe3cad8, then 0xe3ad38 with kVisitBoundsSafeFlag (4 dim default; 6 bright A/B).
  	 * Fillmaps / SetMinimapRegionVisited stay bright (flag=6).
  	 *
@@ -317,7 +449,7 @@
  	 */
  	void InstallHooks(const functionOffsets* offsets);
  	void InstallLuaLibrary(lua_State* L);
-@@ -62,8 +61,7 @@
+@@ -62,8 +62,7 @@
  
  	/**
  	 * World-map region selector unlock via MINIMAP:AreaBox[scenario].
@@ -352,3 +484,11 @@
      // Register calling update again
      multiworld_schedule_update(outerLuaState);
      return 0;
+@@ -275,5 +291,6 @@
+ extern "C" void exl_main(void* x0, void* x1)
+ {
+-    functionOffsets offsets;
++    // The map hooks keep this table for later native minimap lookups.
++    static functionOffsets offsets{};
+     /* Setup hooking enviroment. */
+     exl::hook::Initialize();
